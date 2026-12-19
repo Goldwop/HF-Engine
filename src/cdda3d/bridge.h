@@ -22,6 +22,17 @@ void on_input_wait( const std::string &input_category );
 // Called by input_context::handle_input().
 const std::string *requested_action( const std::string &input_category );
 
+// While one exists, the game asks for a direction ("Smash where?"). It waits in
+// the gameplay category then, but the client has to show it as a menu.
+class direction_prompt
+{
+    public:
+        direction_prompt();
+        ~direction_prompt();
+        direction_prompt( const direction_prompt & ) = delete;
+        direction_prompt &operator=( const direction_prompt & ) = delete;
+};
+
 // Called by main() when a game starts and when it has ended, so that the
 // client knows whether there is something to save.
 void set_in_game( bool loaded );

@@ -17,6 +17,8 @@ each marked with a `// cdda3d:` comment:
 | `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
 | `map.cpp` | `cdda3d::memorize_ids()` | ids in the map memory, not just symbols |
 | `game.cpp` | `cdda3d::saving_scope` | the client waits while the engine saves |
+| `action.cpp` | `cdda3d::direction_prompt` | the client shows "Smash where?" as a menu |
+| `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,
 `src/third-party/CMakeLists.txt`) and ImTui's curses include are changed in
@@ -35,6 +37,8 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `status.h/.cpp` | the loading and saving messages |
 | `save_and_quit.h/.cpp` | the save_and_quit command |
 | `paced_action.h/.cpp` | the move and attack commands, at the pace of real time |
+| `engine_action.h/.cpp` | the action command: an engine action by its name |
+| `threat.h/.cpp` | whether the engine noticed a new hostile |
 | `combat.h/.cpp` | the combat message |
 | `catalog.h/.cpp` | the id catalog |
 | `monster_look.h/.cpp` | size and species names |

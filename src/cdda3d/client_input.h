@@ -3,7 +3,9 @@
 // The client sends one message per line: a curses key code in decimal, or a
 // JSON command object. Keys are handed to the game through curses getch().
 // The commands are {"type":"pause"}, {"type":"resume"}, {"type":"save_and_quit"}
-// (see save_and_quit.h) and {"type":"move","dx":1,"dy":0} (see paced_move.h).
+// (see save_and_quit.h), {"type":"action","id":"toggle_run"} (see
+// engine_action.h) and {"type":"move","dx":1,"dy":0} (see
+// paced_action.h).
 //
 // While paused, no turn advances: the game is held both where it waits for a
 // key and between turns (see on_turn_start() in bridge.h). Keys that arrive

@@ -26,7 +26,10 @@
 #include "npc.h"
 #include "output.h"
 #include "player_activity.h"
+#include "threat.h"
 #include "visibility.h"
+#include "weather.h"
+#include "weather_type.h"
 
 namespace cdda3d
 {
@@ -248,6 +251,34 @@ void write_clock( JsonOut &out, const avatar &player )
     out.member( "sun_altitude", to_degrees( altitude ) );
 }
 
+bool sees_outside( const map &here, const visibility_layer &visibility )
+{
+    const tripoint_abs_ms &start = visibility.north_west();
+    for( int y = 0; y < visibility.size(); ++y ) {
+        for( int x = 0; x < visibility.size(); ++x ) {
+            const tripoint_abs_ms p = start + point( x, y );
+            if( visibility.shows_detail( p ) && here.is_outside( here.get_bub( p ) ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Without a view outside, the sky would tell the player the time and the weather.
+void write_sky( JsonOut &out, const map &here, const visibility_layer &visibility )
+{
+    out.member( "sky" );
+    if( !sees_outside( here, visibility ) ) {
+        out.write_null();
+        return;
+    }
+    out.start_object();
+    out.member( "sunlight", get_weather().weather_id->sun_multiplier );
+    out.member( "moon_phase", static_cast<int>( get_moon_phase( calendar::turn ) ) );
+    out.end_object();
+}
+
 } // namespace
 
 std::string world_message( map &here, avatar &player, const visibility_layer &visibility )
@@ -257,6 +288,8 @@ std::string world_message( map &here, avatar &player, const visibility_layer &vi
     out.start_object();
     out.member( "type", "world" );
     write_clock( out, player );
+    out.member( "new_threat", take_new_threat() );
+    write_sky( out, here, visibility );
     write_player( out, player );
     write_creatures( out, here, player );
     write_items( out, here, player, visibility );

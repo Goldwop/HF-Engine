@@ -8,6 +8,7 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "client_input.h"
+#include "engine_action.h"
 #include "json.h"
 #include "link.h"
 #include "map.h"
@@ -25,6 +26,13 @@ namespace
 {
 
 bool game_loaded = false;
+bool asks_direction = false;
+
+const std::string &category_for_client( const std::string &input_category )
+{
+    static const std::string direction_category = "DIRECTION";
+    return asks_direction ? direction_category : input_category;
+}
 
 void send_mode_if_changed( const bool in_gameplay )
 {
@@ -80,7 +88,7 @@ void send_world()
 
 void on_input_wait( const std::string &input_category )
 {
-    const bool in_gameplay = input_category == gameplay_category;
+    const bool in_gameplay = category_for_client( input_category ) == gameplay_category;
     // The client must know the mode before it receives a screen.
     send_mode_if_changed( in_gameplay );
     if( in_gameplay ) {
@@ -89,12 +97,26 @@ void on_input_wait( const std::string &input_category )
     set_screen_streaming( !in_gameplay );
 }
 
+direction_prompt::direction_prompt()
+{
+    asks_direction = true;
+}
+
+direction_prompt::~direction_prompt()
+{
+    asks_direction = false;
+}
+
 const std::string *requested_action( const std::string &input_category )
 {
-    if( const std::string *action = save_and_quit_action( input_category ) ) {
+    const std::string &category = category_for_client( input_category );
+    if( const std::string *action = save_and_quit_action( category ) ) {
         return action;
     }
-    return take_paced_action( input_category );
+    if( const std::string *action = take_engine_action( category ) ) {
+        return action;
+    }
+    return take_paced_action( category );
 }
 
 void set_in_game( const bool loaded )

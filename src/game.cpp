@@ -61,6 +61,7 @@
 #include "cata_variant.h"
 #include "catacharset.h"
 #include "cdda3d/status.h" // cdda3d:
+#include "cdda3d/threat.h" // cdda3d:
 #include "character.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -4828,6 +4829,9 @@ void game::mon_info_update( )
         }
     }
 
+    if( newseen > mostseen ) {
+        cdda3d::on_new_threat(); // cdda3d:
+    }
     if( uistate.distraction_hostile_spotted && newseen > mostseen ) {
         if( newseen - mostseen == 1 ) {
             if( !new_seen_mon.empty() ) {

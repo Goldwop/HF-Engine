@@ -1,3 +1,4 @@
+#include "cdda3d/bridge.h" // cdda3d:
 #include "action.h"
 
 #include <algorithm>
@@ -1107,6 +1108,7 @@ std::optional<tripoint_rel_ms> choose_direction( const std::string &message,
         ctxt.register_action( "SELECT" );
     }
 
+    const cdda3d::direction_prompt asking; // cdda3d:
     static_popup popup;
     popup.message( allow_mouse
                    //~ %s: "Close where?" "Pry where?" etc.
