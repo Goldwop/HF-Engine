@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "avatar.h"
 #include "coordinates.h"
 #include "json.h"
 #include "link.h"
@@ -135,6 +136,16 @@ double steering_of( const vehicle &car )
     return std::remainder( units::to_degrees( car.turn_dir - car.face.dir() ), 360.0 );
 }
 
+bool is_driven_by_player( const vehicle &car )
+{
+    const avatar &player = get_avatar();
+    if( !player.controlling_vehicle ) {
+        return false;
+    }
+    const optional_vpart_position part = get_map().veh_at( player.pos_abs() );
+    return part && &part->vehicle() == &car;
+}
+
 // Where the middle of a vehicle is: the mean of its mount points, and of the tiles that they are on
 // now, relative to the vehicle's position. Of the whole vehicle, so that it does not shift as more
 // of it comes into view. At a diagonal the engine's tiles form a longer, skewed shape than the
@@ -208,6 +219,9 @@ void write_vehicles( JsonOut &out )
         out.member( "facing", to_degrees( car->face.dir() ) );
         out.member( "steering", steering_of( *car ) );
         out.member( "speed", metres_per_second( car->velocity ) );
+        if( is_driven_by_player( *car ) ) {
+            out.member( "driving", true );
+        }
         out.end_object();
     }
     out.end_array();

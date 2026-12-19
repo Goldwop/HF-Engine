@@ -10,7 +10,7 @@ namespace cdda3d
 {
 
 // Raised whenever a message changes in a way an older client cannot read.
-constexpr int protocol_version = 11;
+constexpr int protocol_version = 12;
 
 // The input category of the main gameplay screen.
 inline const std::string gameplay_category = "DEFAULTMODE";

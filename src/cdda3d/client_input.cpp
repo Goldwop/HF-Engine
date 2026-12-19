@@ -87,6 +87,10 @@ void handle_command( const std::string &line )
             request_paced_action( paced_action_type::move, read_direction( object ) );
         } else if( type == "attack" ) {
             request_paced_action( paced_action_type::attack, read_direction( object ) );
+        } else if( type == "drive" ) {
+            request_paced_action( paced_action_type::drive, read_direction( object ) );
+        } else if( type == "handbrake" ) {
+            request_paced_action( paced_action_type::handbrake, point::zero );
         } else if( type == "action" ) {
             request_engine_action( object.get_string( "id" ) );
         } else if( type == "interact" ) {

@@ -21,6 +21,8 @@ namespace cdda3d
 enum class paced_action_type {
     move,   // never onto a creature
     attack, // only onto a creature
+    drive,  // at the controls of a vehicle: x steers, y brakes and, negative, speeds up
+    handbrake, // at the controls; has no direction
 };
 
 // Asks for an action towards a neighbouring tile. Replaces one that has not

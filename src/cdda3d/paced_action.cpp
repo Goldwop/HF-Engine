@@ -7,9 +7,11 @@
 #include "calendar.h"
 #include "client_input.h"
 #include "creature_tracker.h"
+#include "map.h"
 #include "options.h"
 #include "point.h"
 #include "protocol.h"
+#include "vehicle.h"
 
 namespace cdda3d
 {
@@ -64,8 +66,12 @@ const std::string &direction_action( const point &direction )
 
 void request_paced_action( const paced_action_type type, const point &direction )
 {
+    if( type == paced_action_type::drive && requested &&
+        requested->type == paced_action_type::handbrake ) {
+        return; // a pedal or wheel that is still held must not undo the handbrake
+    }
     const point one( std::clamp( direction.x, -1, 1 ), std::clamp( direction.y, -1, 1 ) );
-    if( one == point::zero ) {
+    if( one == point::zero && type != paced_action_type::handbrake ) {
         requested.reset();
     } else {
         requested = { type, one };
@@ -92,12 +98,22 @@ const std::string *take_paced_action( const std::string &input_category )
     }
     const request action = *requested;
     requested.reset();
-    const bool occupied = get_creature_tracker().creature_at( player.pos_abs() + action.direction );
-    if( occupied != ( action.type == paced_action_type::attack ) ) {
-        return nullptr;
+    if( action.type == paced_action_type::drive || action.type == paced_action_type::handbrake ) {
+        if( !player.controlling_vehicle ) {
+            return nullptr;
+        }
+    } else {
+        const bool occupied = get_creature_tracker().creature_at( player.pos_abs() + action.direction );
+        if( occupied != ( action.type == paced_action_type::attack ) ) {
+            return nullptr;
+        }
     }
     // The time until now is charged as thinking, the action comes on top of it.
     current = { timer_started, to_turn<int>( calendar::turn ), player.get_moves() };
+    if( action.type == paced_action_type::handbrake ) {
+        // CDDA offers it in a menu only, so it is pulled here; the turn then goes by.
+        handbrake( get_map() );
+    }
     return &direction_action( action.direction );
 }
 
