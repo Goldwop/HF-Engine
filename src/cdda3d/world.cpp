@@ -242,6 +242,7 @@ void write_clock( JsonOut &out, const avatar &player )
     // Exact only with a watch, and unknown indoors without one.
     out.member( "time_of_day", display::time_string( player ) );
     out.member( "day", to_days<int>( calendar::turn - calendar::turn_zero ) + 1 );
+    out.member( "days_since_cataclysm", to_days<float>( calendar::turn - calendar::start_of_cataclysm ) );
     const auto [azimuth, altitude] = sun_azimuth_altitude( calendar::turn );
     out.member( "sun_azimuth", to_degrees( azimuth ) );
     out.member( "sun_altitude", to_degrees( altitude ) );
