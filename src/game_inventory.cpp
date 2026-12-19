@@ -1,4 +1,5 @@
 #include "game_inventory.h"
+#include "cdda3d/carried_items.h" // cdda3d:
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -143,6 +144,10 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
                                    item_location container = item_location(),
                                    bool add_ebooks = false )
 {
+    // cdda3d: the client has chosen already
+    if( const std::optional<item_location> chosen = cdda3d::chosen_item( preset ) ) {
+        return *chosen;
+    }
     inventory_pick_selector inv_s( u, preset );
 
     inv_s.set_title( title );
@@ -1014,6 +1019,10 @@ static std::string get_consume_needs_hint( Character &you )
 item_location game_menus::inv::consume( const item_location &loc )
 {
     avatar &you = get_avatar();
+    // cdda3d: the client has chosen already, and does not want to see the menu again afterwards
+    if( const std::optional<item_location> chosen = cdda3d::chosen_item( comestible_inventory_preset( you ) ) ) {
+        return *chosen;
+    }
     static item_location container_location;
     if( !you.has_activity( ACT_EAT_MENU ) ) {
         you.assign_activity( ACT_EAT_MENU );
@@ -2407,6 +2416,10 @@ drop_locations game_menus::inv::multidrop( Character &you )
                ( !location.get_item()->is_frozen_liquid() || !location.has_parent() ||
                  location.get_item()->has_flag( flag_SHREDDED ) );
     } );
+    // cdda3d: the client has chosen already
+    if( const std::optional<item_location> chosen = cdda3d::chosen_item( preset ) ) {
+        return *chosen ? drop_locations{ { *chosen, ( *chosen )->count() } } : drop_locations{};
+    }
 
     inventory_drop_selector inv_s( you, preset );
 

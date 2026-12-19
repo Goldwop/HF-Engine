@@ -9,6 +9,8 @@
 
 #include <string>
 
+#include "coordinates.h"
+
 namespace cdda3d
 {
 
@@ -36,6 +38,12 @@ class direction_prompt
 // Called by main() when a game starts and when it has ended, so that the
 // client knows whether there is something to save.
 void set_in_game( bool loaded );
+
+// Answers the client's "look" command. Not a hook: called by client_input.
+void send_info( const tripoint_abs_ms &place );
+
+// Lets a quickbar slot point at a carried item (see carried_items.h), if a game is loaded.
+void choose_slot( int slot, int revision, int index );
 
 // Called by do_turn() at the start of every turn. Handles client commands
 // that arrived while the game was busy, and holds the game while paused.

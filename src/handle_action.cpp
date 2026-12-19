@@ -1,3 +1,4 @@
+#include "cdda3d/carried_items.h" // cdda3d:
 #include "cdda3d/client_input.h" // cdda3d:
 #include "cdda3d/paced_action.h" // cdda3d:
 #include "game.h" // IWYU pragma: associated
@@ -2612,7 +2613,8 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_EAT:
-            if( !avatar_action::eat_here( player_character ) ) {
+            if( cdda3d::has_chosen_item() || // cdda3d: not the grass here
+                !avatar_action::eat_here( player_character ) ) {
                 avatar_action::eat_or_use( player_character, game_menus::inv::consume() );
             }
             break;

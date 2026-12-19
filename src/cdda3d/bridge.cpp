@@ -4,11 +4,14 @@
 #include <optional>
 #include <sstream>
 #include <utility>
+#include <vector>
 
 #include "avatar.h"
 #include "calendar.h"
+#include "carried_items.h"
 #include "client_input.h"
 #include "engine_action.h"
+#include "interaction.h"
 #include "json.h"
 #include "link.h"
 #include "map.h"
@@ -17,6 +20,8 @@
 #include "save_and_quit.h"
 #include "screen.h"
 #include "terrain.h"
+#include "tile_info.h"
+#include "vehicles.h"
 #include "visibility.h"
 #include "world.h"
 
@@ -27,6 +32,7 @@ namespace
 
 bool game_loaded = false;
 bool asks_direction = false;
+std::vector<visibility_layer> shown; // as last sent to the client
 
 const std::string &category_for_client( const std::string &input_category )
 {
@@ -74,22 +80,27 @@ void send_world()
     }
     using clock = std::chrono::steady_clock;
     const clock::time_point started = clock::now();
-    const std::vector<visibility_layer> layers = read_visibility( here, player );
-    send_changed_terrain( here, player, layers );
+    shown = read_visibility( here, player );
+    send_changed_terrain( here, player, shown );
     const long long cost_us = std::chrono::duration_cast<std::chrono::microseconds>
                               ( clock::now() - started ).count();
 
     // The client shows all of it together when the world message arrives.
-    for( const visibility_layer &layer : layers ) {
+    for( const visibility_layer &layer : shown ) {
         send_line( visibility_message( layer, cost_us ) );
     }
-    send_line( world_message( here, player, layers ) );
+    send_changed_vehicles( here, shown );
+    send_changed_items( player );
+    send_line( world_message( here, player, shown ) );
 }
 
 } // namespace
 
 void on_input_wait( const std::string &input_category )
 {
+    if( asks_direction && knows_direction() ) {
+        return; // answered at once, so the client never shows the question
+    }
     const bool in_gameplay = category_for_client( input_category ) == gameplay_category;
     // The client must know the mode before it receives a screen.
     send_mode_if_changed( in_gameplay );
@@ -111,8 +122,18 @@ direction_prompt::~direction_prompt()
 
 const std::string *requested_action( const std::string &input_category )
 {
+    if( asks_direction && knows_direction() ) {
+        return take_direction();
+    }
     const std::string &category = category_for_client( input_category );
     if( const std::string *action = save_and_quit_action( category ) ) {
+        return action;
+    }
+    // Before the others, so that the last one's direction never answers for them.
+    if( const std::string *action = take_interaction( category ) ) {
+        return action;
+    }
+    if( const std::string *action = take_item_action( category ) ) {
         return action;
     }
     if( const std::string *action = take_engine_action( category ) ) {
@@ -125,6 +146,23 @@ void set_in_game( const bool loaded )
 {
     game_loaded = loaded;
     forget_sent_terrain();
+    forget_sent_vehicles();
+    forget_sent_items();
+    shown.clear();
+}
+
+void send_info( const tripoint_abs_ms &place )
+{
+    if( game_loaded ) {
+        send_line( info_message( get_map(), get_avatar(), shown, place ) );
+    }
+}
+
+void choose_slot( const int slot, const int revision, const int index )
+{
+    if( game_loaded ) {
+        set_slot( get_avatar(), slot, revision, index );
+    }
 }
 
 void on_turn_start()

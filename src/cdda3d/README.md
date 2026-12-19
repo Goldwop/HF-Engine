@@ -10,7 +10,7 @@ each marked with a `// cdda3d:` comment:
 | `input_context.cpp` | `cdda3d::on_input_wait( category )` | mode switch, world and visibility updates |
 | `do_turn.cpp` | `cdda3d::on_turn_start()` | client commands while the game is busy, pause |
 | `handle_action.cpp` | `cdda3d::turn_timer_start()`, `unpaused_now()` | the real-time turn timer stops while paused, and starts after a step or attack is over |
-| `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit, moves and attacks, for the client |
+| `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit, moves, attacks and interactions, for the client |
 | `melee.cpp`, `monster.cpp`, `mattack_actors.cpp` | `cdda3d::melee_report` | combat events |
 | `activity_type.h/.cpp` | adds `activity_type::get_all()` | the id catalog |
 | `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
@@ -19,6 +19,8 @@ each marked with a `// cdda3d:` comment:
 | `map.h` | `map::update_visibility_above()`, written in `visibility.cpp` | the levels above the player |
 | `game.cpp` | `cdda3d::saving_scope` | the client waits while the engine saves |
 | `action.cpp` | `cdda3d::direction_prompt` | the client shows "Smash where?" as a menu |
+| `game_inventory.cpp` | `cdda3d::has_chosen_item()`, `chosen_item()` | an item chosen in the client needs no menu |
+| `handle_action.cpp` | `cdda3d::has_chosen_item()` | eating a chosen item does not ask about grazing |
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,
@@ -34,6 +36,11 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `client_input.h/.cpp` | keys and commands from the client; pause; the unpaused clock |
 | `bridge.h/.cpp` | the hooks the game calls |
 | `world.h/.cpp` | the world message |
+| `tile_objects.h/.cpp` | vehicles, traps, fields and items in the world message |
+| `vehicles.h/.cpp` | the vehicle messages: each vehicle whole, at its mount points |
+| `carried_items.h/.cpp` | the inventory message, the quickbar slots, and using an item |
+| `interaction.h/.cpp` | what the player can do beside them, and the interact command |
+| `tile_info.h/.cpp` | the info message, the answer to look |
 | `visibility.h/.cpp` | the per-tile visibility layer |
 | `status.h/.cpp` | the loading and saving messages |
 | `save_and_quit.h/.cpp` | the save_and_quit command |

@@ -2192,6 +2192,9 @@ class map
         // cdda3d: the visibility of one level above the player, which the engine
         // itself never works out. Changes nothing else.
         void update_visibility_above( int zlev );
+        // cdda3d: which tiles of a level have no floor and nothing on them, by
+        // x * MAPSIZE_Y + y. Much cheaper than asking tile by tile.
+        std::vector<bool> open_air_tiles( int zlev ) const;
         const visibility_variables &get_visibility_variables_cache() const;
 
         void update_submaps_with_active_items();

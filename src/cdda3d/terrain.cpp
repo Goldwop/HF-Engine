@@ -64,6 +64,9 @@ chunk read_chunk( const map &here, const avatar &player, const visibility_layer 
 {
     static const std::string none;
     chunk result;
+    // Looking a text id up is slow, and neighbours are mostly alike.
+    std::string last_known;
+    bool last_is_air = false;
     for( int y = 0; y < chunk_size; ++y ) {
         for( int x = 0; x < chunk_size; ++x ) {
             const tripoint_abs_ms p = corner + point( x, y );
@@ -81,10 +84,15 @@ chunk read_chunk( const map &here, const avatar &player, const visibility_layer 
                 continue;
             }
             const memorized_tile &memory = player.get_memorized_tile( p );
-            const ter_str_id known( memory.get_ter_id() );
-            const bool air = known.is_valid() && known->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
-                             memory.get_dec_id().empty();
-            if( !memory.get_ter_id().empty() && !air ) {
+            if( memory.get_ter_id().empty() ) {
+                continue;
+            }
+            if( memory.get_ter_id() != last_known ) {
+                last_known = memory.get_ter_id();
+                const ter_str_id known( last_known );
+                last_is_air = known.is_valid() && known->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+            }
+            if( !last_is_air || !memory.get_dec_id().empty() ) {
                 result.set( tile, memory.get_ter_id(), memory.get_dec_id() );
             }
         }

@@ -12,6 +12,7 @@
 #include "display.h"
 #include "effect.h"
 #include "game.h"
+#include "interaction.h"
 #include "item.h"
 #include "item_location.h"
 #include "json.h"
@@ -27,6 +28,7 @@
 #include "player_activity.h"
 #include "threat.h"
 #include "tile_objects.h"
+#include "vehicles.h"
 #include "visibility.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -36,7 +38,7 @@ namespace cdda3d
 namespace
 {
 
-constexpr size_t messages_sent = 5;
+constexpr size_t messages_sent = 9;
 
 void write_position( JsonOut &out, const tripoint_abs_ms &p )
 {
@@ -266,6 +268,8 @@ std::string world_message( const map &here, avatar &player,
     write_player( out, player );
     write_creatures( out, here, player );
     write_tile_objects( out, here, player, layers );
+    write_vehicles( out );
+    write_interactables( out, here, player, layers );
     write_messages( out );
     out.end_object();
     return text.str();

@@ -9,9 +9,12 @@
 #include <string>
 
 #include "calendar.h"
+#include "bridge.h"
+#include "carried_items.h"
 #include "catalog.h"
 #include "debug.h"
 #include "engine_action.h"
+#include "interaction.h"
 #include "json.h"
 #include "json_loader.h"
 #include "link.h"
@@ -62,6 +65,11 @@ point read_direction( const JsonObject &command )
     return point( command.get_int( "dx" ), command.get_int( "dy" ) );
 }
 
+tripoint_abs_ms read_place( const JsonObject &command )
+{
+    return tripoint_abs_ms( command.get_int( "x" ), command.get_int( "y" ), command.get_int( "z" ) );
+}
+
 void handle_command( const std::string &line )
 {
     try {
@@ -81,6 +89,16 @@ void handle_command( const std::string &line )
             request_paced_action( paced_action_type::attack, read_direction( object ) );
         } else if( type == "action" ) {
             request_engine_action( object.get_string( "id" ) );
+        } else if( type == "interact" ) {
+            request_interaction( object.get_string( "action" ), read_place( object ) );
+        } else if( type == "use_item" ) {
+            request_item_action( object.get_int( "revision" ), object.get_int( "item" ), object.get_string( "action" ) );
+        } else if( type == "use_slot" ) {
+            request_slot( object.get_int( "slot" ) );
+        } else if( type == "set_slot" ) {
+            choose_slot( object.get_int( "slot" ), object.get_int( "revision", 0 ), object.get_int( "item", -1 ) );
+        } else if( type == "look" ) {
+            send_info( read_place( object ) );
         } else if( type == "export_catalog" ) {
             send_catalog();
         } else if( !handle_test_command( type, object ) ) {
@@ -126,7 +144,8 @@ int next_key( const int timeout_ms )
     const bool waits_forever = timeout_ms < 0;
     const clock::time_point deadline = unpaused_now() + std::chrono::milliseconds( timeout_ms );
     while( paused || keys.empty() ) {
-        if( !paused && ( take_save_and_quit_wakeup() || take_engine_action_wakeup() ) ) {
+        if( !paused && ( take_save_and_quit_wakeup() || take_engine_action_wakeup() ||
+                        take_interaction_wakeup() || take_item_wakeup() ) ) {
             return -1;
         }
         int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );

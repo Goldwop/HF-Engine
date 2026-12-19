@@ -34,14 +34,6 @@ struct tile_objects {
     }
 };
 
-// As in map::draw_maptile().
-bool shows_items( const map &here, const avatar &player, const tripoint_bub_ms &p )
-{
-    const bool under_water = here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
-                             here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p );
-    return here.sees_some_items( p, player ) && ( !under_water || player.is_underwater() );
-}
-
 tile_objects objects_at( const map &here, const avatar &player, const tripoint_bub_ms &p )
 {
     tile_objects found;
@@ -53,8 +45,7 @@ tile_objects objects_at( const map &here, const avatar &player, const tripoint_b
         found.trap = trap_here.id.str();
     }
     for( const auto &[type, entry] : here.field_at( p ) ) {
-        // The engine marks fields that cannot be seen with this symbol.
-        if( type->get_symbol() != "&" ) {
+        if( is_seen_field( type ) ) {
             found.fields.emplace_back( type.id().str(), entry.get_field_intensity() );
         }
     }
@@ -97,6 +88,19 @@ void write_objects_at( JsonOut &out, const tripoint_abs_ms &p, const tile_object
 }
 
 } // namespace
+
+bool shows_items( const map &here, const avatar &player, const tripoint_bub_ms &p )
+{
+    const bool under_water = here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
+                             here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p );
+    return here.sees_some_items( p, player ) && ( !under_water || player.is_underwater() );
+}
+
+bool is_seen_field( const field_type_id &type )
+{
+    // The engine marks the others with this symbol.
+    return type->get_symbol() != "&";
+}
 
 void write_tile_objects( JsonOut &out, const map &here, const avatar &player,
                          const std::vector<visibility_layer> &layers )

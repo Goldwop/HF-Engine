@@ -1,6 +1,7 @@
 #include "visibility.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <sstream>
 #include <unordered_map>
@@ -16,11 +17,32 @@
 #include "map_memory.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
+#include "submap.h"
 
 namespace cdda3d
 {
 namespace
 {
+
+// is_open_air() for a whole read: each level is worked out once, when asked for.
+class open_air
+{
+    public:
+        explicit open_air( const map &here ) : here( here ) {}
+
+        // Only for tiles inside the map.
+        bool at( const tripoint_bub_ms &p ) {
+            std::vector<bool> &level = levels[p.z() + OVERMAP_DEPTH];
+            if( level.empty() ) {
+                level = here.open_air_tiles( p.z() );
+            }
+            return level[static_cast<size_t>( p.x() ) * MAPSIZE_Y + p.y()];
+        }
+
+    private:
+        const map &here;
+        std::array<std::vector<bool>, OVERMAP_LAYERS> levels;
+};
 
 bool is_remembered( const avatar &player, const tripoint_abs_ms &p )
 {
@@ -96,7 +118,7 @@ struct view_square {
 };
 
 // The highest level with anything but air on it, looking up from the player.
-int highest_level( const map &here, const view_square &view, const int from )
+int highest_level( const map &here, open_air &air, const view_square &view, const int from )
 {
     int z = from;
     while( z < OVERMAP_HEIGHT ) {
@@ -104,7 +126,7 @@ int highest_level( const map &here, const view_square &view, const int from )
         for( int y = 0; y < view.size && !anything; ++y ) {
             for( int x = 0; x < view.size && !anything; ++x ) {
                 const tripoint_bub_ms p = view.tile( x, y, z + 1 );
-                anything = here.inbounds( p ) && !is_open_air( here, p );
+                anything = here.inbounds( p ) && !air.at( p );
             }
         }
         if( !anything ) {
@@ -117,16 +139,17 @@ int highest_level( const map &here, const view_square &view, const int from )
 
 // The engine only memorizes what its own screen draws, which is not the levels
 // above. Air is written only over something remembered there.
-void memorize_seen( const map &here, avatar &player, const tripoint_bub_ms &p )
+void memorize_seen( const map &here, open_air &air, avatar &player, const tripoint_bub_ms &p )
 {
     const tripoint_abs_ms abs = here.get_abs( p );
     const memorized_tile &memory = player.get_memorized_tile( abs );
-    if( is_open_air( here, p ) && memory.get_ter_id().empty() ) {
+    if( air.at( p ) && memory.get_ter_id().empty() ) {
         return;
     }
-    const std::string terrain = here.ter( p ).id().str();
+    static const std::string none;
+    const std::string &terrain = here.ter( p ).id().str();
     const furn_id furniture = here.furn( p );
-    const std::string decoration = furniture ? furniture.id().str() : std::string();
+    const std::string &decoration = furniture ? furniture.id().str() : none;
     if( memory.get_ter_id() != terrain || memory.get_dec_id() != decoration ) {
         player.memorize_terrain( abs, terrain, 0, 0 );
         player.memorize_decoration( abs, decoration, 0, 0 );
@@ -136,7 +159,7 @@ void memorize_seen( const map &here, avatar &player, const tripoint_bub_ms &p )
 // The engine's sight never shows a tile with a floor from below, though its
 // sides are in plain view. A tile above is seen through a side that faces the
 // player with open air in front of it, when that air is seen.
-std::optional<tile_visibility> seen_from_side( const map &here, const avatar &player,
+std::optional<tile_visibility> seen_from_side( const map &here, open_air &air, const avatar &player,
         const tripoint_bub_ms &p, const visibility_variables &variables, const level_cache &cache )
 {
     const tripoint_bub_ms viewer = player.pos_bub( here );
@@ -146,11 +169,11 @@ std::optional<tile_visibility> seen_from_side( const map &here, const avatar &pl
     for( const point &side : {
              point( east, 0 ), point( 0, south )
          } ) {
-        const tripoint_bub_ms air = p + side;
-        if( side == point::zero || !here.inbounds( air ) || !is_open_air( here, air ) ) {
+        const tripoint_bub_ms beside = p + side;
+        if( side == point::zero || !here.inbounds( beside ) || !air.at( beside ) ) {
             continue;
         }
-        const tile_visibility state = classify( here, player, air, variables, cache );
+        const tile_visibility state = classify( here, player, beside, variables, cache );
         // The states a side can take are ordered by how much they show.
         if( is_detailed( state ) && ( !best || state > *best ) ) {
             best = state;
@@ -174,14 +197,15 @@ bool is_building_part( const ter_t &type )
 class building_outline
 {
     public:
-        building_outline( const map &here, const view_square &view, const int ground ) :
-            here( here ), view( view ), ground( ground ) {}
+        building_outline( const map &here, open_air &air, const view_square &view, const int ground ) :
+            here( here ), air( air ), view( view ), ground( ground ) {}
 
         // Marks the unseen outside of every building of which some outside is
         // known. `levels` start at the player's and go up.
         void mark( std::vector<visibility_layer> &levels ) {
             const size_t level_tiles = static_cast<size_t>( view.size ) * view.size;
             reached.assign( levels.size() * level_tiles, false );
+            tried = reached;
             for( size_t level = 0; level < levels.size(); ++level ) {
                 for( size_t tile = 0; tile < level_tiles; ++tile ) {
                     if( is_known( levels[level].tiles()[tile] ) ) {
@@ -238,17 +262,17 @@ class building_outline
                 return false;
             }
             // Treetops are no buildings.
-            if( place.z > 0 && ( is_open_air( here, p ) || type.has_flag( ter_furn_flag::TFLAG_SINGLE_SUPPORT ) ) ) {
+            if( place.z > 0 && ( air.at( p ) || type.has_flag( ter_furn_flag::TFLAG_SINGLE_SUPPORT ) ) ) {
                 return false;
             }
-            if( place.z > 0 && ( p.z() == OVERMAP_HEIGHT || is_open_air( here, p + tripoint::above ) ) ) {
+            if( place.z > 0 && ( p.z() == OVERMAP_HEIGHT || air.at( p + tripoint::above ) ) ) {
                 return true;
             }
             bool indoors = false;
             bool outdoors = false;
             for( const tripoint_bub_ms &beside : here.points_in_radius( p, 1 ) ) {
                 if( place.z > 0 ) {
-                    outdoors |= is_open_air( here, beside );
+                    outdoors |= air.at( beside );
                 } else {
                     indoors |= here.has_flag_ter( ter_furn_flag::TFLAG_INDOORS, beside );
                     outdoors |= is_outdoors( beside );
@@ -282,9 +306,13 @@ class building_outline
         }
 
         void try_reach( const tripoint &place, const size_t levels ) {
-            if( is_in_view( place ) && place.z >= 0 && place.z < static_cast<int>( levels ) &&
-                !reached[index( place )] &&
-                ( outlines.count( here.get_abs( tile_at( place ) ) ) > 0 || is_outside( place ) ) ) {
+            if( !is_in_view( place ) || place.z < 0 || place.z >= static_cast<int>( levels ) ||
+                reached[index( place )] || tried[index( place )] ) {
+                return;
+            }
+            // Up to ten neighbours ask, and the answer stays the same.
+            tried[index( place )] = true;
+            if( ( outlines.count( here.get_abs( tile_at( place ) ) ) > 0 || is_outside( place ) ) ) {
                 reach( place );
             }
         }
@@ -297,14 +325,16 @@ class building_outline
         }
 
         const map &here;
+        open_air &air;
         const view_square &view;
         const int ground;
         std::vector<bool> reached;
+        std::vector<bool> tried;
         std::vector<tripoint> open;
 };
 
 // Adds the outlines to the layers of the player's level and those above it.
-void add_outlines( const map &here, const view_square &view, const int ground, const int top,
+void add_outlines( const map &here, open_air &air, const view_square &view, const int ground, const int top,
                    std::vector<visibility_layer> &layers )
 {
     std::vector<visibility_layer> levels;
@@ -315,7 +345,7 @@ void add_outlines( const map &here, const view_square &view, const int ground, c
         levels.push_back( layer != layers.end() ? *layer :
                           visibility_layer( here.get_abs( view.tile( 0, 0, z ) ), view.size ) );
     }
-    building_outline( here, view, ground ).mark( levels );
+    building_outline( here, air, view, ground ).mark( levels );
     layers.clear();
     for( visibility_layer &level : levels ) {
         const std::vector<tile_visibility> &tiles = level.tiles();
@@ -329,7 +359,7 @@ void add_outlines( const map &here, const view_square &view, const int ground, c
 
 // The layer of a level other than the player's, or nothing if there is nothing
 // on it to draw. Only the tiles marked in `open` can show.
-std::optional<visibility_layer> read_other_level( map &here, avatar &player, const view_square &view,
+std::optional<visibility_layer> read_other_level( map &here, open_air &air, avatar &player, const view_square &view,
         const int z, const std::vector<bool> &open )
 {
     const visibility_variables &variables = here.get_visibility_variables_cache();
@@ -343,19 +373,19 @@ std::optional<visibility_layer> read_other_level( map &here, avatar &player, con
                 continue;
             }
             tile_visibility state = classify( here, player, p, variables, cache );
-            if( z > player.posz() && !is_detailed( state ) && !is_open_air( here, p ) ) {
-                state = seen_from_side( here, player, p, variables, cache ).value_or( state );
+            if( z > player.posz() && !is_detailed( state ) && !air.at( p ) ) {
+                state = seen_from_side( here, air, player, p, variables, cache ).value_or( state );
             }
             if( state == tile_visibility::unseen ) {
                 continue;
             }
             const tripoint_abs_ms abs = here.get_abs( p );
             if( is_detailed( state ) ) {
-                memorize_seen( here, player, p );
-                anything |= !is_open_air( here, p );
+                memorize_seen( here, air, player, p );
+                anything |= !air.at( p );
             } else if( state == tile_visibility::visible_dark ) {
                 // No glow hangs in empty air.
-                if( is_open_air( here, p ) ) {
+                if( air.at( p ) ) {
                     state = tile_visibility::unseen;
                 }
                 anything |= state != tile_visibility::unseen;
@@ -418,8 +448,9 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player )
     const tripoint_bub_ms center = player.pos_bub( here );
     const view_square view{ center + point( -MAX_VIEW_DISTANCE, -MAX_VIEW_DISTANCE ),
                             2 * MAX_VIEW_DISTANCE + 1 };
+    open_air air( here );
     const int top = is_under_roof( here, center ) ? center.z() :
-                    highest_level( here, view, center.z() );
+                    highest_level( here, air, view, center.z() );
     // Fills the levels below as well.
     here.update_visibility_cache( center.z() );
     for( int z = center.z() + 1; z <= top; ++z ) {
@@ -445,13 +476,13 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player )
 
     std::vector<bool> open( static_cast<size_t>( view.size ) * view.size, true );
     for( int z = center.z() + 1; z <= top; ++z ) {
-        if( std::optional<visibility_layer> layer = read_other_level( here, player, view, z, open ) ) {
+        if( std::optional<visibility_layer> layer = read_other_level( here, air, player, view, z, open ) ) {
             layers.push_back( std::move( *layer ) );
         }
     }
     // Underground, the outside of a place would give away the way through the rock.
     if( center.z() >= 0 ) {
-        add_outlines( here, view, center.z(), top, layers );
+        add_outlines( here, air, view, center.z(), top, layers );
     }
     const int bottom = std::max( center.z() - fov_3d_z_range, -OVERMAP_DEPTH );
     for( int z = center.z() - 1; z >= bottom; --z ) {
@@ -460,14 +491,14 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player )
             for( int x = 0; x < view.size; ++x ) {
                 const size_t tile = static_cast<size_t>( y ) * view.size + x;
                 const tripoint_bub_ms above = view.tile( x, y, z + 1 );
-                open[tile] = open[tile] && here.inbounds( above ) && is_open_air( here, above );
+                open[tile] = open[tile] && here.inbounds( above ) && air.at( above );
                 any_open = any_open || open[tile];
             }
         }
         if( !any_open ) {
             break;
         }
-        if( std::optional<visibility_layer> layer = read_other_level( here, player, view, z, open ) ) {
+        if( std::optional<visibility_layer> layer = read_other_level( here, air, player, view, z, open ) ) {
             layers.push_back( std::move( *layer ) );
         }
     }
@@ -531,6 +562,22 @@ std::string visibility_message( const visibility_layer &layer, const long long c
 }
 
 } // namespace cdda3d
+
+std::vector<bool> map::open_air_tiles( const int zlev ) const
+{
+    std::vector<bool> tiles( static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_Y, false );
+    for( int x = 0; x < MAPSIZE_X; ++x ) {
+        for( int y = 0; y < MAPSIZE_Y; ) {
+            const submap *const sm = get_submap_at_grid( tripoint_rel_sm( x / SEEX, y / SEEY, zlev ) );
+            for( const int end = y + SEEY; y < end; ++y ) {
+                const point_sm_ms p( x % SEEX, y % SEEY );
+                tiles[static_cast<size_t>( x ) * MAPSIZE_Y + y] = sm && !sm->get_furn( p ) &&
+                        sm->get_ter( p ).obj().has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+            }
+        }
+    }
+    return tiles;
+}
 
 void map::update_visibility_above( const int zlev )
 {

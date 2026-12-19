@@ -39,6 +39,10 @@ const std::string *take_paced_action( const std::string &input_category );
 // or when the last action is over. Called by the turn timer of handle_action.cpp.
 std::chrono::steady_clock::time_point turn_timer_start();
 
+// The engine's name for a direction of at most one tile each way, as its own
+// direction keys give it. None at all is "pause", the player's own tile.
+const std::string &direction_action( const point &direction );
+
 } // namespace cdda3d
 
 #endif // CATA_SRC_CDDA3D_PACED_ACTION_H

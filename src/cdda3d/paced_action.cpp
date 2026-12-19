@@ -38,17 +38,6 @@ struct action_in_progress {
 std::optional<action_in_progress> current;
 clock::time_point timer_started;
 
-const std::string &engine_action( const point &direction )
-{
-    static const std::array<std::array<std::string, 3>, 3> actions = { {
-            { { "LEFTUP", "UP", "RIGHTUP" } },
-            { { "LEFT", "", "RIGHT" } },
-            { { "LEFTDOWN", "DOWN", "RIGHTDOWN" } }
-        }
-    };
-    return actions[direction.y + 1][direction.x + 1];
-}
-
 // The game time an action took, in turns of this player.
 double turns_taken( const action_in_progress &action )
 {
@@ -61,6 +50,17 @@ double turns_taken( const action_in_progress &action )
 }
 
 } // namespace
+
+const std::string &direction_action( const point &direction )
+{
+    static const std::array<std::array<std::string, 3>, 3> actions = { {
+            { { "LEFTUP", "UP", "RIGHTUP" } },
+            { { "LEFT", "pause", "RIGHT" } },
+            { { "LEFTDOWN", "DOWN", "RIGHTDOWN" } }
+        }
+    };
+    return actions[direction.y + 1][direction.x + 1];
+}
 
 void request_paced_action( const paced_action_type type, const point &direction )
 {
@@ -98,7 +98,7 @@ const std::string *take_paced_action( const std::string &input_category )
     }
     // The time until now is charged as thinking, the action comes on top of it.
     current = { timer_started, to_turn<int>( calendar::turn ), player.get_moves() };
-    return &engine_action( action.direction );
+    return &direction_action( action.direction );
 }
 
 clock::time_point turn_timer_start()

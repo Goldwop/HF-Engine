@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
@@ -15,6 +16,8 @@
 #include "trap.h"
 #include "type_id.h"
 #include "units.h"
+#include "vehicle.h"
+#include "vpart_position.h"
 
 namespace cdda3d
 {
@@ -30,6 +33,10 @@ const std::map<std::string, test_command> &test_commands()
         {
             "test_set_terrain", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
             {
+                // Nothing else stays on the tile.
+                if( const optional_vpart_position part = here.veh_at( p ) ) {
+                    here.destroy_vehicle( &part->vehicle() );
+                }
                 here.ter_set( p, ter_str_id( command.get_string( "terrain" ) ) );
                 here.furn_set( p, furn_str_id::NULL_ID() );
             }
@@ -59,15 +66,30 @@ const std::map<std::string, test_command> &test_commands()
             }
         },
         {
+            "test_give_item", []( map &, const tripoint_bub_ms &, const JsonObject & command )
+            {
+                get_avatar().i_add( item( itype_id( command.get_string( "item" ) ), calendar::turn ) );
+            }
+        },
+        {
             "test_add_vehicle", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
             {
-                here.add_vehicle( vproto_id( command.get_string( "vehicle" ) ), p, 0_degrees );
+                here.add_vehicle( vproto_id( command.get_string( "vehicle" ) ), p,
+                                  units::from_degrees( command.get_float( "facing", 0.0 ) ),
+                                  -1, command.get_int( "status", -1 ) );
             }
         },
         {
             "test_spawn_monster", []( map &, const tripoint_bub_ms & p, const JsonObject & command )
             {
                 g->place_critter_at( mtype_id( command.get_string( "monster" ) ), p );
+            }
+        },
+        {
+            "test_spawn_npc", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.place_npc( p.xy(), string_id<npc_template>( command.get_string( "npc" ) ) );
+                g->load_npcs();
             }
         },
         {
