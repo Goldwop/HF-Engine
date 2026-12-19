@@ -13,6 +13,7 @@
 #include "map.h"
 #include "protocol.h"
 #include "screen.h"
+#include "terrain.h"
 #include "visibility.h"
 #include "world.h"
 
@@ -64,11 +65,13 @@ void send_world()
     using clock = std::chrono::steady_clock;
     const clock::time_point started = clock::now();
     const visibility_layer visibility = read_visibility( here, player );
+    send_changed_terrain( here, player, visibility );
     const long long cost_us = std::chrono::duration_cast<std::chrono::microseconds>
                               ( clock::now() - started ).count();
 
-    send_line( world_message( here, player, visibility ) );
+    // The client shows all three together when the world message arrives.
     send_line( visibility_message( visibility, cost_us ) );
+    send_line( world_message( here, player, visibility ) );
 }
 
 } // namespace
@@ -87,6 +90,7 @@ void on_input_wait( const std::string &input_category )
 void set_in_game( const bool loaded )
 {
     game_loaded = loaded;
+    forget_sent_terrain();
 }
 
 void on_turn_start()

@@ -13,6 +13,7 @@ each marked with a `// cdda3d:` comment:
 | `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit for the client |
 | `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
 | `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
+| `map.cpp` | `cdda3d::memorize_ids()` | ids in the map memory, not just symbols |
 | `game.cpp` | `cdda3d::saving_scope` | the client waits while the engine saves |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,
@@ -31,4 +32,7 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `visibility.h/.cpp` | the per-tile visibility layer |
 | `status.h/.cpp` | the loading and saving messages |
 | `save_and_quit.h/.cpp` | the save_and_quit command |
+| `terrain.h/.cpp` | the terrain chunks, and ids in the map memory |
+| `looks_like.h` | the looks_like chain of a type |
+| `test_commands.h/.cpp` | commands for automated tests only |
 | `creature_ids.h/.cpp` | stable creature ids, saved with the game |

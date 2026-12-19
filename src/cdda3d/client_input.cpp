@@ -13,6 +13,7 @@
 #include "json_loader.h"
 #include "link.h"
 #include "save_and_quit.h"
+#include "test_commands.h"
 
 namespace cdda3d
 {
@@ -55,14 +56,16 @@ void handle_command( const std::string &line )
 {
     try {
         const JsonValue command = json_loader::from_string( line );
-        const std::string type = command.get_object().get_string( "type" );
+        const JsonObject object = command.get_object();
+        object.allow_omitted_members();
+        const std::string type = object.get_string( "type" );
         if( type == "pause" ) {
             set_paused( true );
         } else if( type == "resume" ) {
             set_paused( false );
         } else if( type == "save_and_quit" ) {
             request_save_and_quit();
-        } else {
+        } else if( !handle_test_command( type, object ) ) {
             DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unknown command " << type;
         }
     } catch( const JsonError &error ) {

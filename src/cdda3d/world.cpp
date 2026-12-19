@@ -14,6 +14,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "json.h"
+#include "looks_like.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
@@ -124,12 +125,44 @@ void write_player( JsonOut &out, avatar &player )
     out.end_object();
 }
 
+std::string size_name( const creature_size size )
+{
+    switch( size ) {
+        case creature_size::tiny:
+            return "tiny";
+        case creature_size::small:
+            return "small";
+        case creature_size::large:
+            return "large";
+        case creature_size::huge:
+            return "huge";
+        default:
+            return "medium";
+    }
+}
+
+// What a client without a model for the type can draw instead.
+void write_monster_look( JsonOut &out, const mtype &type )
+{
+    out.member( "looks_like", looks_like_chain( type.id ) );
+    out.member( "species" );
+    out.start_array();
+    for( const species_id &species : type.species ) {
+        out.write( species.str() );
+    }
+    out.end_array();
+}
+
 void write_creature( JsonOut &out, const avatar &player, Creature &creature,
                      const std::string &type )
 {
     out.start_object();
     out.member( "id", creature_id( creature ) );
     out.member( "type", type );
+    if( const monster *critter = creature.as_monster() ) {
+        write_monster_look( out, *critter->type );
+    }
+    out.member( "size", size_name( creature.get_size() ) );
     write_position( out, creature.pos_abs() );
     out.member( "name", creature.get_name() );
     out.member( "hostile", creature.attitude_to( player ) == Creature::Attitude::HOSTILE );
@@ -208,6 +241,9 @@ void write_clock( JsonOut &out )
     out.member( "turn", to_turn<int>( calendar::turn ) );
     out.member( "time_of_day", to_string_time_of_day( calendar::turn ) );
     out.member( "day", to_days<int>( calendar::turn - calendar::turn_zero ) + 1 );
+    const auto [azimuth, altitude] = sun_azimuth_altitude( calendar::turn );
+    out.member( "sun_azimuth", to_degrees( azimuth ) );
+    out.member( "sun_altitude", to_degrees( altitude ) );
 }
 
 } // namespace

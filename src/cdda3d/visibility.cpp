@@ -99,7 +99,10 @@ visibility_layer read_visibility( map &here, avatar &player )
     const tripoint_bub_ms north_west_bub = center + point( -MAX_VIEW_DISTANCE, -MAX_VIEW_DISTANCE );
     const int size = 2 * MAX_VIEW_DISTANCE + 1;
     const tripoint_abs_ms north_west = here.get_abs( north_west_bub );
-    player.prepare_map_memory_region( north_west, north_west + point( size - 1, size - 1 ) );
+    // The terrain chunks at the edge reach up to 15 tiles further out.
+    constexpr int margin = 16;
+    player.prepare_map_memory_region( north_west - point( margin, margin ),
+                                      north_west + point( size + margin, size + margin ) );
 
     visibility_layer layer( north_west, size );
     for( int y = 0; y < size; ++y ) {

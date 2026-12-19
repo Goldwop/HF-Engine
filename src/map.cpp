@@ -23,6 +23,7 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_type_traits.h"
+#include "cdda3d/terrain.h" // cdda3d:
 #include "character.h"
 #include "character_id.h"
 #include "clzones.h"
@@ -7186,6 +7187,9 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
         }
     }
 
+    if( param.memorize() ) {
+        cdda3d::memorize_ids( *this, p ); // cdda3d: the client needs more than a symbol
+    }
     if( param.memorize() && memory_cache_ter_is_dirty( p ) ) {
         player_character.memorize_symbol( get_abs( p ), memory_sym );
         memory_cache_ter_set_dirty( p, false );
