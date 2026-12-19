@@ -84,6 +84,9 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Where is vcpkg.json ?
 set(VCPKG_MANIFEST_DIR ${CMAKE_SOURCE_DIR}/msvc-full-features)
+if (CDDA3D) # cdda3d: the text build with the bridge needs only zlib
+    set(VCPKG_MANIFEST_DIR ${CMAKE_SOURCE_DIR}/src/cdda3d/vcpkg)
+endif ()
 
 set(VCPKG_ROOT "" CACHE PATH "Path to VCPKG installation")
 if (NOT $ENV{VCPKG_ROOT} STREQUAL "")

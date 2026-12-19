@@ -14,6 +14,7 @@
 // cdda3d: one curses implementation on every platform (src/cdda3d/curses).
 #include <curses.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <map>
@@ -422,11 +423,15 @@ void ImTui_ImplNcurses_DrawScreen( bool active )
         int nx = g_screen.nx;
         int ny = g_screen.ny;
 
-        for( int y = getbegy( cursesWin ); y <= ( getbegy( cursesWin ) + getmaxy( cursesWin ) ); ++y ) {
+        // cdda3d: "<=" read one row and column past the window, and past the end of the
+        // screen buffer at the bottom edge, which crashed at random on Windows.
+        const int end_y = std::min( getbegy( cursesWin ) + getmaxy( cursesWin ), ny );
+        const int end_x = std::min( getbegx( cursesWin ) + getmaxx( cursesWin ), nx );
+        for( int y = std::max( getbegy( cursesWin ), 0 ); y < end_y; ++y ) {
             constexpr int no_lastp = 0x7FFFFFFF;
             int lastp = no_lastp;
             wmove( cursesWin, y - getbegy( cursesWin ), 0 );
-            for( int x = getbegx( cursesWin ); x <= ( getbegx( cursesWin ) +  getmaxx( cursesWin ) ); ++x ) {
+            for( int x = std::max( getbegx( cursesWin ), 0 ); x < end_x; ++x ) {
                 const auto cell = g_screen.data[y * nx + x];
                 const uint16_t f = cell.fg;
                 const uint16_t b = cell.bg;

@@ -597,6 +597,7 @@ void ensure_term_size()
 // NOLINTNEXTLINE(cata-static-declarations)
 void check_encoding()
 {
+    return; // cdda3d: the in-memory screen is always UTF-8; this would wait for a key unseen
     // Check whether LC_CTYPE supports the UTF-8 encoding
     // and show a warning if it doesn't
 #if defined(_WIN32)
