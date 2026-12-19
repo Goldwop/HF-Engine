@@ -685,7 +685,7 @@ bool is_lexically_valid( const std::filesystem::path &path )
     std::filesystem::path rel = path.relative_path();
     // "Do not end a file or directory name with a space or a period."
     // https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
-    for( auto &it : rel ) {
+    for( const auto &it : rel ) { // cdda3d: MSVC rejects a non-const reference here
         std::string item = it.generic_u8string();
         if( item == "." || item == ".." ) {
             continue;

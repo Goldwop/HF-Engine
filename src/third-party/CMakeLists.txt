@@ -173,6 +173,10 @@ if (CURSES)
                 imtui
                 )
 
+        if (CDDA3D) # cdda3d: ImTui draws through the bridge's in-memory curses
+                target_include_directories(imtui BEFORE PUBLIC ${CDDA3D_CURSES_DIR})
+        endif ()
+
         if (TARGET unofficial::pdcurses::pdcurses)
             target_link_libraries(
                     imtui

@@ -11,26 +11,8 @@
 #define NCURSES_WIDECHAR 1
 #endif
 
-#ifdef _WIN32
-#define NCURSES_MOUSE_VERSION
+// cdda3d: one curses implementation on every platform (src/cdda3d/curses).
 #include <curses.h>
-#define set_escdelay(X)
-
-#define KEY_OFFSET 0xec00
-
-#define KEY_CODE_YES     (KEY_OFFSET + 0x00) /* If get_wch() gives a key code */
-
-#define KEY_BREAK        (KEY_OFFSET + 0x01) /* Not on PC KBD */
-#define KEY_DOWN         (KEY_OFFSET + 0x02) /* Down arrow key */
-#define KEY_UP           (KEY_OFFSET + 0x03) /* Up arrow key */
-#define KEY_LEFT         (KEY_OFFSET + 0x04) /* Left arrow key */
-#define KEY_RIGHT        (KEY_OFFSET + 0x05) /* Right arrow key */
-#define KEY_HOME         (KEY_OFFSET + 0x06) /* home key */
-#define KEY_BACKSPACE    (8) /* not on pc */
-#define KEY_F0           (KEY_OFFSET + 0x08) /* function keys; 64 reserved */
-#else
-#include <ncurses.h>
-#endif
 
 #include <array>
 #include <chrono>

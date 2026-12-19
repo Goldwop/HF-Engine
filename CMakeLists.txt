@@ -15,6 +15,10 @@ set(CMAKE_TLS_VERIFY ON)
 include(CMakeDependentOption)
 option(TILES "Build graphical tileset version." "OFF")
 option(CURSES "Build curses version." "ON")
+# cdda3d: build the Hell Followed engine bridge (src/cdda3d). Its in-memory curses
+# replaces ncurses/PDCurses, so the text build needs no curses library.
+option(CDDA3D "Build with the Hell Followed engine bridge" "ON")
+set(CDDA3D_CURSES_DIR ${CMAKE_SOURCE_DIR}/src/cdda3d/curses)
 option(SOUND "Support for in-game sounds & music." "OFF")
 option(BACKTRACE "Support for printing stack backtraces on crash" "ON")
 option(LIBBACKTRACE "Print backtrace with libbacktrace." "OFF")
@@ -313,7 +317,7 @@ if (TILES)
     add_definitions(-DTILES)
 endif ()
 
-if (CURSES)
+if (CURSES AND NOT CDDA3D) # cdda3d: the bridge brings its own curses
     # Find the ncurses library for a text based compile
     message(STATUS "Searching for Curses library --")
     set(CURSES_NEED_NCURSES TRUE)

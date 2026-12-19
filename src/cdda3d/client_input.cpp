@@ -1,0 +1,128 @@
+#include "client_input.h"
+
+#include <cctype>
+#include <cstdlib>
+#include <deque>
+#include <optional>
+#include <sstream>
+#include <string>
+
+#include "calendar.h"
+#include "debug.h"
+#include "json.h"
+#include "json_loader.h"
+#include "link.h"
+
+namespace cdda3d
+{
+namespace
+{
+
+using clock = std::chrono::steady_clock;
+
+std::deque<int> keys;
+bool paused = false;
+clock::time_point pause_started;
+clock::duration total_paused{};
+
+void send_pause_state()
+{
+    std::ostringstream text;
+    JsonOut out( text );
+    out.start_object();
+    out.member( "type", paused ? "paused" : "resumed" );
+    out.member( "turn", to_turn<int>( calendar::turn ) );
+    out.end_object();
+    send_line( text.str() );
+}
+
+void set_paused( const bool pause )
+{
+    if( pause == paused ) {
+        return;
+    }
+    paused = pause;
+    if( paused ) {
+        pause_started = clock::now();
+    } else {
+        total_paused += clock::now() - pause_started;
+    }
+    send_pause_state();
+}
+
+void handle_command( const std::string &line )
+{
+    try {
+        const JsonValue command = json_loader::from_string( line );
+        const std::string type = command.get_object().get_string( "type" );
+        if( type == "pause" ) {
+            set_paused( true );
+        } else if( type == "resume" ) {
+            set_paused( false );
+        } else {
+            DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unknown command " << type;
+        }
+    } catch( const JsonError &error ) {
+        DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unreadable command: " << error.what();
+    }
+}
+
+void handle_line( const std::string &line )
+{
+    if( !line.empty() && ( std::isdigit( static_cast<unsigned char>( line[0] ) ) ||
+                           line[0] == '-' ) ) {
+        keys.push_back( std::atoi( line.c_str() ) );
+    } else if( !line.empty() ) {
+        handle_command( line );
+    }
+}
+
+// Waits for one line and handles it. Returns false if none arrived in time.
+bool handle_next_line( const int timeout_ms )
+{
+    const std::optional<std::string> line = receive_line( timeout_ms );
+    if( !line ) {
+        return false;
+    }
+    handle_line( *line );
+    return true;
+}
+
+int remaining_ms( const clock::time_point deadline )
+{
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>
+                      ( deadline - unpaused_now() ).count();
+    return left > 0 ? static_cast<int>( left ) : 0;
+}
+
+} // namespace
+
+int next_key( const int timeout_ms )
+{
+    const bool waits_forever = timeout_ms < 0;
+    const clock::time_point deadline = unpaused_now() + std::chrono::milliseconds( timeout_ms );
+    while( paused || keys.empty() ) {
+        const int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );
+        if( !handle_next_line( wait_ms ) && !paused && !waits_forever && wait_ms == 0 ) {
+            return -1;
+        }
+    }
+    const int key = keys.front();
+    keys.pop_front();
+    return key;
+}
+
+void handle_commands_between_turns()
+{
+    while( handle_next_line( paused ? -1 : 0 ) || paused ) {
+    }
+}
+
+clock::time_point unpaused_now()
+{
+    const clock::time_point now = clock::now();
+    const clock::duration paused_now = paused ? now - pause_started : clock::duration{};
+    return now - total_paused - paused_now;
+}
+
+} // namespace cdda3d

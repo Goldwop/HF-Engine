@@ -17,6 +17,14 @@ file(GLOB CATACLYSM_DDA_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 
 list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${MAIN_CPP} ${MESSAGES_CPP})
 
+# cdda3d: the engine bridge lives in its own folder (see src/cdda3d/README.md).
+if (CDDA3D)
+    file(GLOB CDDA3D_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/cdda3d/*.cpp)
+    list(APPEND CATACLYSM_DDA_SOURCES ${CDDA3D_SOURCES})
+    # The Windows console curses would clash with the bridge's curses.
+    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wincurse.cpp)
+endif ()
+
 file(GLOB CATACLYSM_DDA_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 
 # Get GIT version strings
@@ -205,6 +213,14 @@ if (CURSES)
     target_include_directories(cataclysm-common PUBLIC
         ${CURSES_INCLUDE_DIR} ${NCURSES_INCLUDE_DIRS}
     )
+    if (CDDA3D) # cdda3d: <curses.h> resolves to the bridge's in-memory curses
+        target_include_directories(cataclysm-common BEFORE PUBLIC ${CDDA3D_CURSES_DIR})
+        # src/cdda3d includes the game's headers by their plain names.
+        target_include_directories(cataclysm-common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        if (WIN32)
+            target_link_libraries(cataclysm-common PUBLIC ws2_32.lib)
+        endif ()
+    endif ()
     target_link_libraries(cataclysm-common PUBLIC ${CURSES_LIBRARIES})
 
     if (CMAKE_USE_PTHREADS_INIT)

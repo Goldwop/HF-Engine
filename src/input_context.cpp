@@ -1,5 +1,7 @@
 #include "input_context.h"
 
+#include "cdda3d/bridge.h" // cdda3d:
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -439,6 +441,7 @@ const std::string &input_context::handle_input( const int timeout )
     }
     next_action.type = input_event_t::error;
     const std::string *result = &CATA_ERROR;
+    cdda3d::on_input_wait( category ); // cdda3d: tell the client what the game waits for
     while( true ) {
 
         next_action = inp_mngr.get_input_event( preferred_keyboard_mode );

@@ -1,3 +1,4 @@
+#include "cdda3d/bridge.h" // cdda3d:
 #include "do_turn.h"
 
 #if defined(EMSCRIPTEN)
@@ -457,6 +458,8 @@ bool do_turn()
     if( g->is_game_over() ) {
         return turn_handler::cleanup_at_end();
     }
+
+    cdda3d::on_turn_start(); // cdda3d: client commands between turns, and pause
 
     weather_manager &weather = get_weather();
     // Actual stuff
