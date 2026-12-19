@@ -11,7 +11,9 @@
 #include "json.h"
 #include "link.h"
 #include "map.h"
+#include "paced_move.h"
 #include "protocol.h"
+#include "save_and_quit.h"
 #include "screen.h"
 #include "terrain.h"
 #include "visibility.h"
@@ -85,6 +87,14 @@ void on_input_wait( const std::string &input_category )
         send_world();
     }
     set_screen_streaming( !in_gameplay );
+}
+
+const std::string *requested_action( const std::string &input_category )
+{
+    if( const std::string *action = save_and_quit_action( input_category ) ) {
+        return action;
+    }
+    return take_move( input_category );
 }
 
 void set_in_game( const bool loaded )

@@ -19,9 +19,9 @@ void forget_save_and_quit();
 // the request can be seen.
 bool take_save_and_quit_wakeup();
 
-// The action an input wait of this category returns instead of waiting for a
-// key, or nullptr to wait as usual. Called by input_context::handle_input().
-const std::string *requested_action( const std::string &input_category );
+// The action that brings the game closer to saving, for an input wait of this
+// category, or nullptr if nothing was requested.
+const std::string *save_and_quit_action( const std::string &input_category );
 
 } // namespace cdda3d
 

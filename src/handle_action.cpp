@@ -1,4 +1,5 @@
 #include "cdda3d/client_input.h" // cdda3d:
+#include "cdda3d/paced_move.h" // cdda3d:
 #include "game.h" // IWYU pragma: associated
 
 #include <chrono>
@@ -198,7 +199,7 @@ class user_turn
         std::chrono::time_point<std::chrono::steady_clock> user_turn_start;
     public:
         user_turn() {
-            user_turn_start = cdda3d::unpaused_now(); // cdda3d: a pause stops the turn timer
+            user_turn_start = cdda3d::turn_timer_start(); // cdda3d: pauses and steps do not count
         }
 
         bool has_timeout_elapsed() {
@@ -218,7 +219,8 @@ class user_turn
             std::chrono::steady_clock::time_point now = cdda3d::unpaused_now(); // cdda3d:
             std::chrono::milliseconds elapsed_ms =
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - user_turn_start );
-            return elapsed_ms.count() / ( 10.0 * turn_duration );
+            // cdda3d: the timer may start later than now
+            return std::max<int>( elapsed_ms.count(), 0 ) / ( 10.0 * turn_duration );
         }
 
         bool async_anim_timeout() {

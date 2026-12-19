@@ -1,5 +1,6 @@
 #include "client_input.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <deque>
@@ -12,6 +13,8 @@
 #include "json.h"
 #include "json_loader.h"
 #include "link.h"
+#include "paced_move.h"
+#include "point.h"
 #include "save_and_quit.h"
 #include "test_commands.h"
 
@@ -65,6 +68,8 @@ void handle_command( const std::string &line )
             set_paused( false );
         } else if( type == "save_and_quit" ) {
             request_save_and_quit();
+        } else if( type == "move" ) {
+            request_move( point( object.get_int( "dx" ), object.get_int( "dy" ) ) );
         } else if( !handle_test_command( type, object ) ) {
             DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unknown command " << type;
         }
@@ -111,8 +116,16 @@ int next_key( const int timeout_ms )
         if( !paused && take_save_and_quit_wakeup() ) {
             return -1;
         }
-        const int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );
-        if( !handle_next_line( wait_ms ) && !paused && !waits_forever && wait_ms == 0 ) {
+        int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );
+        if( const std::optional<clock::time_point> due = move_due(); due && !paused ) {
+            if( unpaused_now() >= *due ) {
+                return -1;
+            }
+            const int until_due = remaining_ms( *due ) + 1;
+            wait_ms = wait_ms < 0 ? until_due : std::min( wait_ms, until_due );
+        }
+        if( !handle_next_line( wait_ms ) && !paused && !waits_forever &&
+            remaining_ms( deadline ) == 0 ) {
             return -1;
         }
     }

@@ -1,7 +1,6 @@
 #include "input_context.h"
 
 #include "cdda3d/bridge.h" // cdda3d:
-#include "cdda3d/save_and_quit.h" // cdda3d:
 
 #include <algorithm>
 #include <array>

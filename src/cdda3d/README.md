@@ -9,8 +9,8 @@ each marked with a `// cdda3d:` comment:
 |---|---|---|
 | `input_context.cpp` | `cdda3d::on_input_wait( category )` | mode switch, world and visibility updates |
 | `do_turn.cpp` | `cdda3d::on_turn_start()` | client commands while the game is busy, pause |
-| `handle_action.cpp` | `cdda3d::unpaused_now()` | the real-time turn timer stops while paused |
-| `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit for the client |
+| `handle_action.cpp` | `cdda3d::turn_timer_start()`, `unpaused_now()` | the real-time turn timer stops while paused, and starts after a step is over |
+| `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit, and moves, for the client |
 | `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
 | `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
 | `map.cpp` | `cdda3d::memorize_ids()` | ids in the map memory, not just symbols |
@@ -32,6 +32,7 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `visibility.h/.cpp` | the per-tile visibility layer |
 | `status.h/.cpp` | the loading and saving messages |
 | `save_and_quit.h/.cpp` | the save_and_quit command |
+| `paced_move.h/.cpp` | the move command, at the pace of real time |
 | `terrain.h/.cpp` | the terrain chunks, and ids in the map memory |
 | `looks_like.h` | the looks_like chain of a type |
 | `test_commands.h/.cpp` | commands for automated tests only |

@@ -39,7 +39,7 @@ bool take_save_and_quit_wakeup()
     return was;
 }
 
-const std::string *requested_action( const std::string &input_category )
+const std::string *save_and_quit_action( const std::string &input_category )
 {
     static const std::string save = "save";
     static const std::string yes = "YES";
