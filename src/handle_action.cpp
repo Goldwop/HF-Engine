@@ -1,5 +1,5 @@
 #include "cdda3d/client_input.h" // cdda3d:
-#include "cdda3d/paced_move.h" // cdda3d:
+#include "cdda3d/paced_action.h" // cdda3d:
 #include "game.h" // IWYU pragma: associated
 
 #include <chrono>

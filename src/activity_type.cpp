@@ -173,6 +173,11 @@ bool activity_type::call_finish( player_activity *act, Character *you ) const
     return false;
 }
 
+const std::map<activity_id, activity_type> &activity_type::get_all() // cdda3d:
+{
+    return activity_type_all;
+}
+
 void activity_type::reset()
 {
     activity_type_all.clear();

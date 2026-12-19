@@ -9,6 +9,7 @@
 #include "character.h"
 #include "creature.h"
 #include "creature_ids.h"
+#include "display.h"
 #include "effect.h"
 #include "game.h"
 #include "item.h"
@@ -18,6 +19,7 @@
 #include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
+#include "monster_look.h"
 #include "monster.h"
 #include "move_mode.h"
 #include "mtype.h"
@@ -105,6 +107,31 @@ void write_activity( JsonOut &out, const Character &player )
     out.end_object();
 }
 
+void write_body_parts( JsonOut &out, const Character &player )
+{
+    out.member( "body_parts" );
+    out.start_array();
+    for( const bodypart_id &part : player.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        out.start_object();
+        out.member( "id", part.id().str() );
+        out.member( "name", body_part_name( part ) );
+        out.member( "hp", player.get_part_hp_cur( part ) );
+        out.member( "hp_max", player.get_part_hp_max( part ) );
+        out.end_object();
+    }
+    out.end_array();
+}
+
+// In the engine's own words, as its sidebar shows them; empty if all is well.
+void write_needs( JsonOut &out, const Character &player )
+{
+    out.member( "hunger", display::hunger_text_color( player ).first );
+    out.member( "thirst", display::thirst_text_color( player ).first );
+    out.member( "sleepiness", display::sleepiness_text_color( player ).first );
+    out.member( "pain", display::pain_text_color( player ).first );
+    out.member( "morale", player.get_morale_level() );
+}
+
 void write_player( JsonOut &out, avatar &player )
 {
     out.member( "player" );
@@ -118,39 +145,21 @@ void write_player( JsonOut &out, avatar &player )
     out.member( "stamina", player.get_stamina() );
     out.member( "stamina_max", player.get_stamina_max() );
     out.member( "move_mode", player.move_mode.str() );
+    write_body_parts( out, player );
+    write_needs( out, player );
     write_activity( out, player );
+    out.member( "unarmed_attack_cost", player.attack_speed( null_item_reference() ) );
     write_wielded( out, player );
     write_worn( out, player );
     write_effects( out, player );
     out.end_object();
 }
 
-std::string size_name( const creature_size size )
-{
-    switch( size ) {
-        case creature_size::tiny:
-            return "tiny";
-        case creature_size::small:
-            return "small";
-        case creature_size::large:
-            return "large";
-        case creature_size::huge:
-            return "huge";
-        default:
-            return "medium";
-    }
-}
-
 // What a client without a model for the type can draw instead.
 void write_monster_look( JsonOut &out, const mtype &type )
 {
     out.member( "looks_like", looks_like_chain( type.id ) );
-    out.member( "species" );
-    out.start_array();
-    for( const species_id &species : type.species ) {
-        out.write( species.str() );
-    }
-    out.end_array();
+    out.member( "species", species_names( type ) );
 }
 
 void write_creature( JsonOut &out, const avatar &player, Creature &creature,
@@ -172,26 +181,17 @@ void write_creature( JsonOut &out, const avatar &player, Creature &creature,
     out.end_object();
 }
 
-// Seen by the engine's own sight check, on a tile that is shown in detail. A
-// glow-only tile (visible_dark) shows no creatures.
-bool is_shown( const map &here, const avatar &player, const Creature &creature,
-               const visibility_layer &visibility )
-{
-    return player.sees( here, creature ) && visibility.shows_detail( creature.pos_abs() );
-}
-
-void write_creatures( JsonOut &out, const map &here, avatar &player,
-                      const visibility_layer &visibility )
+void write_creatures( JsonOut &out, const map &here, const avatar &player )
 {
     out.member( "creatures" );
     out.start_array();
     for( monster &critter : g->all_monsters() ) {
-        if( is_shown( here, player, critter, visibility ) ) {
+        if( is_creature_shown( here, player, critter ) ) {
             write_creature( out, player, critter, critter.type->id.str() );
         }
     }
     for( npc &person : g->all_npcs() ) {
-        if( is_shown( here, player, person, visibility ) ) {
+        if( is_creature_shown( here, player, person ) ) {
             write_creature( out, player, person, "npc" );
         }
     }
@@ -236,10 +236,11 @@ void write_messages( JsonOut &out )
     out.end_array();
 }
 
-void write_clock( JsonOut &out )
+void write_clock( JsonOut &out, const avatar &player )
 {
     out.member( "turn", to_turn<int>( calendar::turn ) );
-    out.member( "time_of_day", to_string_time_of_day( calendar::turn ) );
+    // Exact only with a watch, and unknown indoors without one.
+    out.member( "time_of_day", display::time_string( player ) );
     out.member( "day", to_days<int>( calendar::turn - calendar::turn_zero ) + 1 );
     const auto [azimuth, altitude] = sun_azimuth_altitude( calendar::turn );
     out.member( "sun_azimuth", to_degrees( azimuth ) );
@@ -254,9 +255,9 @@ std::string world_message( map &here, avatar &player, const visibility_layer &vi
     JsonOut out( text );
     out.start_object();
     out.member( "type", "world" );
-    write_clock( out );
+    write_clock( out, player );
     write_player( out, player );
-    write_creatures( out, here, player, visibility );
+    write_creatures( out, here, player );
     write_items( out, here, player, visibility );
     write_messages( out );
     out.end_object();

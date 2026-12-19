@@ -1,3 +1,4 @@
+#include "cdda3d/combat.h" // cdda3d:
 #include "mattack_actors.h"
 
 #include <algorithm>
@@ -734,6 +735,7 @@ bool melee_actor::call( monster &z ) const
     // Dodge check
 
     const int acc = accuracy >= 0 ? accuracy : z.type->melee_skill;
+    const cdda3d::melee_report report( z, *target ); // cdda3d:
     int hitspread = target->deal_melee_attack( &z, dice( acc, 10 ) );
 
     // Pick body part
@@ -752,6 +754,7 @@ bool melee_actor::call( monster &z ) const
     }
 
     if( uncanny_dodgeable && target->uncanny_dodge() ) {
+        report.miss(); // cdda3d:
         game_message_type msg_type = target->is_avatar() ? m_warning : m_info;
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
@@ -763,6 +766,7 @@ bool melee_actor::call( monster &z ) const
 
     if( dodgeable ) {
         if( hitspread < 0 ) {
+            report.miss(); // cdda3d:
             sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                      sfx::get_heard_angle( z.pos_bub() ) );
             target->add_msg_player_or_npc( msg_type, miss_msg_u,
@@ -880,6 +884,7 @@ bool melee_actor::call( monster &z ) const
     // Take damage
     dealt_damage_instance dealt_damage = target->deal_damage( &z, bp_id, damage );
     dealt_damage.bp_hit = bp_id;
+    report.hit( dealt_damage ); // cdda3d:
 
     // On hit effects
     target->on_hit( &here, &z, bp_id );

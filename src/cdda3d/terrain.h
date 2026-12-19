@@ -7,6 +7,8 @@
 #ifndef CATA_SRC_CDDA3D_TERRAIN_H
 #define CATA_SRC_CDDA3D_TERRAIN_H
 
+#include <string>
+
 #include "coords_fwd.h"
 
 class avatar;
@@ -28,6 +30,9 @@ void send_changed_terrain( const map &here, const avatar &player,
 
 // The client starts a game with no terrain.
 void forget_sent_terrain();
+
+// The broad class of a terrain, for clients with no model for its id.
+std::string terrain_class( const std::string &id );
 
 } // namespace cdda3d
 

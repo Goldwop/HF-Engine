@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_ACTIVITY_TYPE_H
 #define CATA_SRC_ACTIVITY_TYPE_H
 
+#include <map> // cdda3d:
 #include <set>
 #include <string>
 
@@ -103,6 +104,7 @@ class activity_type
         static void load( const JsonObject &jo );
         static void check_consistency();
         static void reset();
+        static const std::map<activity_id, activity_type> &get_all(); // cdda3d:
 };
 
 #endif // CATA_SRC_ACTIVITY_TYPE_H

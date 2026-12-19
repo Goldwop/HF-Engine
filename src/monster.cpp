@@ -1,3 +1,4 @@
+#include "cdda3d/combat.h" // cdda3d:
 #include "monster.h"
 
 #include <algorithm>
@@ -2119,6 +2120,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     }
 
     const int monster_hit_roll = melee::melee_hit_range( accuracy );
+    const cdda3d::melee_report report( *this, target ); // cdda3d:
     int hitspread = target.deal_melee_attack( this, monster_hit_roll );
     if( type->melee_dice == 0 ) {
         // We don't hit, so just return
@@ -2151,6 +2153,9 @@ bool monster::melee_attack( Creature &target, float accuracy )
 
     if( hitspread >= 0 ) {
         target.deal_melee_hit( this, hitspread, false, damage, dealt_dam );
+        report.hit( dealt_dam ); // cdda3d:
+    } else {
+        report.miss(); // cdda3d:
     }
 
     const int total_dealt = dealt_dam.total_damage();

@@ -13,6 +13,7 @@
 
 #include "coordinates.h"
 
+class Creature;
 class avatar;
 class map;
 
@@ -51,6 +52,11 @@ class visibility_layer
 
 // Reads the layer from the engine's own visibility cache and map memory.
 visibility_layer read_visibility( map &here, avatar &player );
+
+// Whether the player sees a creature, by the engine's own sight check, on a
+// tile that is shown in detail. A glow-only tile shows no creatures. Uses the
+// visibility cache as the last read_visibility() left it.
+bool is_creature_shown( const map &here, const avatar &player, const Creature &creature );
 
 // The "visibility" message: the layer, run-length encoded.
 std::string visibility_message( const visibility_layer &layer, long long cost_us );

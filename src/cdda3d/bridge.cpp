@@ -11,7 +11,7 @@
 #include "json.h"
 #include "link.h"
 #include "map.h"
-#include "paced_move.h"
+#include "paced_action.h"
 #include "protocol.h"
 #include "save_and_quit.h"
 #include "screen.h"
@@ -94,7 +94,7 @@ const std::string *requested_action( const std::string &input_category )
     if( const std::string *action = save_and_quit_action( input_category ) ) {
         return action;
     }
-    return take_move( input_category );
+    return take_paced_action( input_category );
 }
 
 void set_in_game( const bool loaded )

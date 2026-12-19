@@ -1,3 +1,4 @@
+#include "cdda3d/combat.h" // cdda3d:
 #include "melee.h"
 
 #include <algorithm>
@@ -593,6 +594,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
     recalculate_enchantment_cache();
 
     melee::melee_stats.attack_count += 1;
+    const cdda3d::melee_report report( *this, t ); // cdda3d:
     int hit_spread = t.deal_melee_attack( this, hit_roll() );
     if( !t.is_avatar() ) {
         // TODO: Per-NPC tracking? Right now monster hit by either npc or player will draw aggro...
@@ -677,6 +679,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
                                  t.times_combatted_player <= 100;
     Character &player_character = get_player_character();
     if( !hits ) {
+        report.miss(); // cdda3d:
         int stumble_pen = stumble( *this, cur_weapon );
         sfx::generate_melee_sound( pos_bub(), t.pos_bub(), false, false );
 
@@ -891,6 +894,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
             sfx::generate_melee_sound( pos_bub(), t.pos_bub(), true, t.is_monster(), material );
             int dam = dealt_dam.total_damage();
             melee::melee_stats.damage_amount += dam;
+            report.hit( dealt_dam, critical_hit, technique.id.str() ); // cdda3d:
 
             if( can_train_melee ) {
                 t.times_combatted_player++;
@@ -2216,10 +2220,12 @@ void Character::perform_special_attacks( Creature &t, dealt_damage_instance &dea
         }
 
         // TODO: Make this hit roll use unarmed skill, not weapon skill + weapon to_hit
+        const cdda3d::melee_report report( *this, t ); // cdda3d:
         int hit_spread = t.deal_melee_attack( this, hit_roll() * 0.8 );
         if( hit_spread >= 0 ) {
             weakpoint_attack attack;
             t.deal_melee_hit( this, hit_spread, false, att.damage, dealt_dam, attack );
+            report.hit( dealt_dam ); // cdda3d:
             if( !practiced ) {
                 // Practice unarmed, at most once per combo
                 practiced = true;

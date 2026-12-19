@@ -59,41 +59,6 @@ struct chunk {
 // What the client has, by the chunk's north-west corner.
 std::map<tripoint_abs_ms, chunk> sent;
 
-// The broad class of a terrain, for clients with no model for its id.
-std::string terrain_class( const std::string &id )
-{
-    const ter_str_id terrain( id );
-    if( !terrain.is_valid() ) {
-        return "other";
-    }
-    const ter_t &type = *terrain;
-    if( type.has_flag( ter_furn_flag::TFLAG_WINDOW ) ) {
-        return "window";
-    }
-    // Only closed doors have the flag; an open one can be closed.
-    if( type.has_flag( ter_furn_flag::TFLAG_DOOR ) || !type.close.is_null() ) {
-        return "door";
-    }
-    if( type.has_flag( ter_furn_flag::TFLAG_TREE ) ) {
-        return "tree";
-    }
-    if( type.has_flag( ter_furn_flag::TFLAG_SHRUB ) || type.has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
-        return "shrub";
-    }
-    if( type.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
-        return "water";
-    }
-    const bool blocks_movement = type.movecost == 0;
-    if( type.has_flag( ter_furn_flag::TFLAG_WALL ) || ( blocks_movement && !type.transparent ) ) {
-        return "wall";
-    }
-    // Fences and the like: not a wall, but not plain ground.
-    if( blocks_movement || type.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ) {
-        return "other";
-    }
-    return "floor";
-}
-
 chunk read_chunk( const map &here, const avatar &player, const visibility_layer &visibility,
                   const tripoint_abs_ms &corner )
 {
@@ -153,6 +118,40 @@ int chunk_start( const int coordinate )
 }
 
 } // namespace
+
+std::string terrain_class( const std::string &id )
+{
+    const ter_str_id terrain( id );
+    if( !terrain.is_valid() ) {
+        return "other";
+    }
+    const ter_t &type = *terrain;
+    if( type.has_flag( ter_furn_flag::TFLAG_WINDOW ) ) {
+        return "window";
+    }
+    // Only closed doors have the flag; an open one can be closed.
+    if( type.has_flag( ter_furn_flag::TFLAG_DOOR ) || !type.close.is_null() ) {
+        return "door";
+    }
+    if( type.has_flag( ter_furn_flag::TFLAG_TREE ) ) {
+        return "tree";
+    }
+    if( type.has_flag( ter_furn_flag::TFLAG_SHRUB ) || type.has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
+        return "shrub";
+    }
+    if( type.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
+        return "water";
+    }
+    const bool blocks_movement = type.movecost == 0;
+    if( type.has_flag( ter_furn_flag::TFLAG_WALL ) || ( blocks_movement && !type.transparent ) ) {
+        return "wall";
+    }
+    // Fences and the like: not a wall, but not plain ground.
+    if( blocks_movement || type.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) ) {
+        return "other";
+    }
+    return "floor";
+}
 
 void memorize_ids( const map &here, const tripoint_bub_ms &p )
 {

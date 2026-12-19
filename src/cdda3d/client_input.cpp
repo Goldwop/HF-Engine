@@ -9,11 +9,12 @@
 #include <string>
 
 #include "calendar.h"
+#include "catalog.h"
 #include "debug.h"
 #include "json.h"
 #include "json_loader.h"
 #include "link.h"
-#include "paced_move.h"
+#include "paced_action.h"
 #include "point.h"
 #include "save_and_quit.h"
 #include "test_commands.h"
@@ -55,6 +56,11 @@ void set_paused( const bool pause )
     send_pause_state();
 }
 
+point read_direction( const JsonObject &command )
+{
+    return point( command.get_int( "dx" ), command.get_int( "dy" ) );
+}
+
 void handle_command( const std::string &line )
 {
     try {
@@ -69,7 +75,11 @@ void handle_command( const std::string &line )
         } else if( type == "save_and_quit" ) {
             request_save_and_quit();
         } else if( type == "move" ) {
-            request_move( point( object.get_int( "dx" ), object.get_int( "dy" ) ) );
+            request_paced_action( paced_action_type::move, read_direction( object ) );
+        } else if( type == "attack" ) {
+            request_paced_action( paced_action_type::attack, read_direction( object ) );
+        } else if( type == "export_catalog" ) {
+            send_catalog();
         } else if( !handle_test_command( type, object ) ) {
             DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unknown command " << type;
         }
@@ -117,7 +127,7 @@ int next_key( const int timeout_ms )
             return -1;
         }
         int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );
-        if( const std::optional<clock::time_point> due = move_due(); due && !paused ) {
+        if( const std::optional<clock::time_point> due = paced_action_due(); due && !paused ) {
             if( unpaused_now() >= *due ) {
                 return -1;
             }

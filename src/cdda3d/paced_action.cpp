@@ -1,4 +1,4 @@
-#include "paced_move.h"
+#include "paced_action.h"
 
 #include <algorithm>
 #include <array>
@@ -20,21 +20,25 @@ using clock = std::chrono::steady_clock;
 
 // Walking can start something long, such as digging with a running tool. That
 // is not a step, and must not hold the game for its whole length.
-constexpr double longest_step_turns = 10.0;
+constexpr double longest_action_turns = 10.0;
 
-std::optional<point> requested;
+struct request {
+    paced_action_type type;
+    point direction;
+};
+std::optional<request> requested;
 clock::time_point busy_until;
 
-// The step that was let through last, until its cost is known.
-struct step_in_progress {
+// The action that was let through last, until its cost is known.
+struct action_in_progress {
     clock::time_point started;
     int turn;
     int moves;
 };
-std::optional<step_in_progress> current;
+std::optional<action_in_progress> current;
 clock::time_point timer_started;
 
-const std::string &action_of( const point &step )
+const std::string &engine_action( const point &direction )
 {
     static const std::array<std::array<std::string, 3>, 3> actions = { {
             { { "LEFTUP", "UP", "RIGHTUP" } },
@@ -42,33 +46,33 @@ const std::string &action_of( const point &step )
             { { "LEFTDOWN", "DOWN", "RIGHTDOWN" } }
         }
     };
-    return actions[step.y + 1][step.x + 1];
+    return actions[direction.y + 1][direction.x + 1];
 }
 
-// The game time a step took, in turns of this player.
-double turns_taken( const step_in_progress &step )
+// The game time an action took, in turns of this player.
+double turns_taken( const action_in_progress &action )
 {
     const avatar &player = get_avatar();
     const int speed = std::max( player.get_speed(), 1 );
-    const int turns = to_turn<int>( calendar::turn ) - step.turn;
+    const int turns = to_turn<int>( calendar::turn ) - action.turn;
     // Every turn gives the player as many moves as their speed.
-    const double spent = static_cast<double>( step.moves - player.get_moves() ) / speed + turns;
-    return std::clamp( spent, 0.0, longest_step_turns );
+    const double spent = static_cast<double>( action.moves - player.get_moves() ) / speed + turns;
+    return std::clamp( spent, 0.0, longest_action_turns );
 }
 
 } // namespace
 
-void request_move( const point &step )
+void request_paced_action( const paced_action_type type, const point &direction )
 {
-    const point one( std::clamp( step.x, -1, 1 ), std::clamp( step.y, -1, 1 ) );
+    const point one( std::clamp( direction.x, -1, 1 ), std::clamp( direction.y, -1, 1 ) );
     if( one == point::zero ) {
         requested.reset();
     } else {
-        requested = one;
+        requested = { type, one };
     }
 }
 
-std::optional<clock::time_point> move_due()
+std::optional<clock::time_point> paced_action_due()
 {
     if( !requested ) {
         return std::nullopt;
@@ -76,7 +80,7 @@ std::optional<clock::time_point> move_due()
     return busy_until;
 }
 
-const std::string *take_move( const std::string &input_category )
+const std::string *take_paced_action( const std::string &input_category )
 {
     const avatar &player = get_avatar();
     if( input_category != gameplay_category || player.activity ) {
@@ -86,14 +90,15 @@ const std::string *take_move( const std::string &input_category )
     if( !requested || unpaused_now() < busy_until ) {
         return nullptr;
     }
-    const point step = *requested;
+    const request action = *requested;
     requested.reset();
-    if( get_creature_tracker().creature_at( player.pos_abs() + step ) ) {
+    const bool occupied = get_creature_tracker().creature_at( player.pos_abs() + action.direction );
+    if( occupied != ( action.type == paced_action_type::attack ) ) {
         return nullptr;
     }
-    // The time until now is charged as thinking, the step comes on top of it.
+    // The time until now is charged as thinking, the action comes on top of it.
     current = { timer_started, to_turn<int>( calendar::turn ), player.get_moves() };
-    return &action_of( step );
+    return &engine_action( action.direction );
 }
 
 clock::time_point turn_timer_start()

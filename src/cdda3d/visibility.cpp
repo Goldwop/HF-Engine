@@ -3,6 +3,7 @@
 #include <sstream>
 
 #include "avatar.h"
+#include "creature.h"
 #include "json.h"
 #include "level_cache.h"
 #include "lightmap.h"
@@ -47,6 +48,11 @@ tile_visibility classify( const map &here, const avatar &player, const tripoint_
     return tile_visibility::unseen;
 }
 
+bool is_detailed( const tile_visibility visibility )
+{
+    return visibility == tile_visibility::visible_dim || visibility == tile_visibility::visible_lit;
+}
+
 } // namespace
 
 visibility_layer::visibility_layer( const tripoint_abs_ms &north_west, const int size ) :
@@ -80,8 +86,7 @@ void visibility_layer::set( const int x, const int y, const tile_visibility visi
 
 bool visibility_layer::shows_detail( const tripoint_abs_ms &p ) const
 {
-    const tile_visibility visibility = at( p );
-    return visibility == tile_visibility::visible_dim || visibility == tile_visibility::visible_lit;
+    return is_detailed( at( p ) );
 }
 
 const std::vector<tile_visibility> &visibility_layer::tiles() const
@@ -112,6 +117,17 @@ visibility_layer read_visibility( map &here, avatar &player )
         }
     }
     return layer;
+}
+
+bool is_creature_shown( const map &here, const avatar &player, const Creature &creature )
+{
+    if( creature.is_avatar() ) {
+        return true;
+    }
+    const tripoint_bub_ms p = creature.pos_bub( here );
+    return p.z() == player.posz() && player.sees( here, creature ) &&
+           is_detailed( classify( here, player, p, here.get_visibility_variables_cache(),
+                                  here.get_cache_ref( p.z() ) ) );
 }
 
 std::string visibility_message( const visibility_layer &layer, const long long cost_us )
