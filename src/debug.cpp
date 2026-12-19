@@ -306,6 +306,10 @@ static void debug_error_prompt(
     cata_assert( funcname != nullptr );
     cata_assert( text != nullptr );
 
+    // cdda3d: the error is already in debug.log. Waiting for a key here would freeze the
+    // game without the client knowing, because this prompt bypasses input_context.
+    return;
+
     std::string msg_key( filename );
     msg_key += line;
 

@@ -12,6 +12,7 @@
 #include <tuple>
 #include <utility>
 
+#include "cdda3d/bridge.h" // cdda3d:
 #include "action.h"
 #include "cached_options.h" // IWYU pragma: keep
 #include "cata_path.h"
@@ -893,6 +894,7 @@ void input_manager::wait_for_any_key()
 #if defined(__ANDROID__)
     input_context ctxt( "WAIT_FOR_ANY_KEY", keyboard_mode::keycode );
 #endif
+    cdda3d::on_input_wait( "WAIT_FOR_ANY_KEY" ); // cdda3d: show the client what waits for a key
     while( true ) {
         const input_event evt = inp_mngr.get_input_event();
         switch( evt.type ) {
