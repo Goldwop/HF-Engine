@@ -16,6 +16,7 @@ each marked with a `// cdda3d:` comment:
 | `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
 | `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
 | `map.cpp` | `cdda3d::memorize_ids()` | ids in the map memory, not just symbols |
+| `map.h` | `map::update_visibility_above()`, written in `visibility.cpp` | the levels above the player |
 | `game.cpp` | `cdda3d::saving_scope` | the client waits while the engine saves |
 | `action.cpp` | `cdda3d::direction_prompt` | the client shows "Smash where?" as a menu |
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |

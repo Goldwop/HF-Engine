@@ -30,7 +30,7 @@ enum class tile_visibility : uint8_t {
 };
 
 // A square of tiles centred on the player, MAX_VIEW_DISTANCE tiles each way,
-// on the player's z-level.
+// on one z-level.
 class visibility_layer
 {
     public:
@@ -50,15 +50,19 @@ class visibility_layer
         std::vector<tile_visibility> tiles_; // row by row, from the north-west corner
 };
 
-// Reads the layer from the engine's own visibility cache and map memory.
-visibility_layer read_visibility( map &here, avatar &player );
+// Reads the layers from the engine's own visibility cache and map memory: the
+// player's level first, then the other levels that have something to draw.
+std::vector<visibility_layer> read_visibility( map &here, avatar &player );
+
+// A tile with no floor and nothing on it. Nothing is drawn for it.
+bool is_open_air( const map &here, const tripoint_bub_ms &p );
 
 // Whether the player sees a creature, by the engine's own sight check, on a
 // tile that is shown in detail. A glow-only tile shows no creatures. Uses the
 // visibility cache as the last read_visibility() left it.
 bool is_creature_shown( const map &here, const avatar &player, const Creature &creature );
 
-// The "visibility" message: the layer, run-length encoded.
+// The "visibility" message: one layer, run-length encoded.
 std::string visibility_message( const visibility_layer &layer, long long cost_us );
 
 } // namespace cdda3d

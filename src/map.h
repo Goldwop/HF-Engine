@@ -2189,6 +2189,9 @@ class map
 
         void update_visibility_cache( int zlev );
         void invalidate_visibility_cache();
+        // cdda3d: the visibility of one level above the player, which the engine
+        // itself never works out. Changes nothing else.
+        void update_visibility_above( int zlev );
         const visibility_variables &get_visibility_variables_cache() const;
 
         void update_submaps_with_active_items();

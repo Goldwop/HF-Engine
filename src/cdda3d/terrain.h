@@ -8,6 +8,7 @@
 #define CATA_SRC_CDDA3D_TERRAIN_H
 
 #include <string>
+#include <vector>
 
 #include "coords_fwd.h"
 
@@ -23,10 +24,10 @@ class visibility_layer;
 // build memorizes a symbol only; this adds the terrain and furniture ids.
 void memorize_ids( const map &here, const tripoint_bub_ms &p );
 
-// Sends the "terrain" message of every chunk under the visibility layer that
+// Sends the "terrain" message of every chunk under the visibility layers that
 // differs from what the client has.
 void send_changed_terrain( const map &here, const avatar &player,
-                           const visibility_layer &visibility );
+                           const std::vector<visibility_layer> &layers );
 
 // The client starts a game with no terrain.
 void forget_sent_terrain();

@@ -74,14 +74,16 @@ void send_world()
     }
     using clock = std::chrono::steady_clock;
     const clock::time_point started = clock::now();
-    const visibility_layer visibility = read_visibility( here, player );
-    send_changed_terrain( here, player, visibility );
+    const std::vector<visibility_layer> layers = read_visibility( here, player );
+    send_changed_terrain( here, player, layers );
     const long long cost_us = std::chrono::duration_cast<std::chrono::microseconds>
                               ( clock::now() - started ).count();
 
-    // The client shows all three together when the world message arrives.
-    send_line( visibility_message( visibility, cost_us ) );
-    send_line( world_message( here, player, visibility ) );
+    // The client shows all of it together when the world message arrives.
+    for( const visibility_layer &layer : layers ) {
+        send_line( visibility_message( layer, cost_us ) );
+    }
+    send_line( world_message( here, player, layers.front() ) );
 }
 
 } // namespace

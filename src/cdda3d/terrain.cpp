@@ -71,11 +71,16 @@ chunk read_chunk( const map &here, const avatar &player, const visibility_layer 
             if( visibility.shows_detail( p ) ) {
                 const tripoint_bub_ms local = here.get_bub( p );
                 const furn_id furniture = here.furn( local );
-                result.set( tile, here.ter( local ).id().str(), furniture ? furniture.id().str() : none );
+                if( !is_open_air( here, local ) ) {
+                    result.set( tile, here.ter( local ).id().str(), furniture ? furniture.id().str() : none );
+                }
                 continue;
             }
             const memorized_tile &memory = player.get_memorized_tile( p );
-            if( !memory.get_ter_id().empty() ) {
+            const ter_str_id known( memory.get_ter_id() );
+            const bool air = known.is_valid() && known->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
+                             memory.get_dec_id().empty();
+            if( !memory.get_ter_id().empty() && !air ) {
                 result.set( tile, memory.get_ter_id(), memory.get_dec_id() );
             }
         }
@@ -169,29 +174,36 @@ void memorize_ids( const map &here, const tripoint_bub_ms &p )
 }
 
 void send_changed_terrain( const map &here, const avatar &player,
-                           const visibility_layer &visibility )
+                           const std::vector<visibility_layer> &layers )
 {
-    const tripoint_abs_ms &first = visibility.north_west();
-    const tripoint_abs_ms last = first + point( visibility.size() - 1, visibility.size() - 1 );
-    const tripoint_abs_ms first_chunk( chunk_start( first.x() ), chunk_start( first.y() ), first.z() );
+    // Every layer covers the same square, each on its own level.
+    const tripoint_abs_ms &first = layers.front().north_west();
+    const tripoint_abs_ms last = first + point( layers.front().size() - 1, layers.front().size() - 1 );
+    const point_abs_ms first_chunk( chunk_start( first.x() ), chunk_start( first.y() ) );
 
-    // Chunks that left the layer are forgotten on both sides.
+    // Chunks that left the layers are forgotten on both sides.
     for( auto it = sent.begin(); it != sent.end(); ) {
         const tripoint_abs_ms &corner = it->first;
-        const bool under_layer = corner.z() == first.z() &&
+        const bool on_a_level = std::any_of( layers.begin(), layers.end(),
+        [&corner]( const visibility_layer & layer ) {
+            return layer.north_west().z() == corner.z();
+        } );
+        const bool under_layer = on_a_level &&
                                  corner.x() >= first_chunk.x() && corner.x() <= last.x() &&
                                  corner.y() >= first_chunk.y() && corner.y() <= last.y();
         it = under_layer ? std::next( it ) : sent.erase( it );
     }
 
-    for( int y = first_chunk.y(); y <= last.y(); y += chunk_size ) {
-        for( int x = first_chunk.x(); x <= last.x(); x += chunk_size ) {
-            const tripoint_abs_ms corner( x, y, first.z() );
-            chunk now = read_chunk( here, player, visibility, corner );
-            chunk &before = sent[corner]; // a chunk never sent is all unknown
-            if( !( now == before ) ) {
-                send_chunk( corner, now );
-                before = std::move( now );
+    for( const visibility_layer &visibility : layers ) {
+        for( int y = first_chunk.y(); y <= last.y(); y += chunk_size ) {
+            for( int x = first_chunk.x(); x <= last.x(); x += chunk_size ) {
+                const tripoint_abs_ms corner( x, y, visibility.north_west().z() );
+                chunk now = read_chunk( here, player, visibility, corner );
+                chunk &before = sent[corner]; // a chunk never sent is all unknown
+                if( !( now == before ) ) {
+                    send_chunk( corner, now );
+                    before = std::move( now );
+                }
             }
         }
     }
