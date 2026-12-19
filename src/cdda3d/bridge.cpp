@@ -2,13 +2,16 @@
 
 #include <chrono>
 #include <optional>
+#include <sstream>
 #include <utility>
 
 #include "avatar.h"
 #include "calendar.h"
 #include "client_input.h"
+#include "json.h"
 #include "link.h"
 #include "map.h"
+#include "protocol.h"
 #include "screen.h"
 #include "visibility.h"
 #include "world.h"
@@ -18,16 +21,22 @@ namespace cdda3d
 namespace
 {
 
-// The input category of the main gameplay screen.
-const std::string gameplay_category = "DEFAULTMODE";
+bool game_loaded = false;
 
 void send_mode_if_changed( const bool in_gameplay )
 {
-    static std::optional<bool> last_sent;
-    if( last_sent != in_gameplay ) {
-        send_line( in_gameplay ? R"({"type":"mode","gameplay":true})" :
-                   R"({"type":"mode","gameplay":false})" );
-        last_sent = in_gameplay;
+    static std::optional<std::pair<bool, bool>> last_sent;
+    const std::pair<bool, bool> now{ in_gameplay, game_loaded };
+    if( last_sent != now ) {
+        std::ostringstream text;
+        JsonOut out( text );
+        out.start_object();
+        out.member( "type", "mode" );
+        out.member( "gameplay", in_gameplay );
+        out.member( "in_game", game_loaded );
+        out.end_object();
+        send_line( text.str() );
+        last_sent = now;
     }
 }
 
@@ -73,6 +82,11 @@ void on_input_wait( const std::string &input_category )
         send_world();
     }
     set_screen_streaming( !in_gameplay );
+}
+
+void set_in_game( const bool loaded )
+{
+    game_loaded = loaded;
 }
 
 void on_turn_start()

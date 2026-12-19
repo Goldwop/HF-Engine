@@ -60,6 +60,7 @@
 #include "cata_utility.h"
 #include "cata_variant.h"
 #include "catacharset.h"
+#include "cdda3d/status.h" // cdda3d:
 #include "character.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -3652,6 +3653,7 @@ spell_events &game::spell_events_subscriber()
 
 bool game::save()
 {
+    cdda3d::saving_scope saving; // cdda3d:
     std::chrono::seconds time_since_load =
         std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::steady_clock::now() - time_of_last_load );
@@ -3688,6 +3690,7 @@ bool game::save()
             // is called.
             EM_ASM( window.game_unsaved = false; );
 #endif
+            saving.succeeded(); // cdda3d:
             return true;
         }
     } catch( std::ios::failure & ) {

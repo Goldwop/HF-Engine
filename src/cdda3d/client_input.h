@@ -2,7 +2,8 @@
 //
 // The client sends one message per line: a curses key code in decimal, or a
 // JSON command object. Keys are handed to the game through curses getch().
-// The commands handled so far are {"type":"pause"} and {"type":"resume"}.
+// The commands are {"type":"pause"}, {"type":"resume"} and
+// {"type":"save_and_quit"} (see save_and_quit.h).
 //
 // While paused, no turn advances: the game is held both where it waits for a
 // key and between turns (see on_turn_start() in bridge.h). Keys that arrive
@@ -17,7 +18,8 @@ namespace cdda3d
 {
 
 // The next key from the client, waiting at most timeout_ms milliseconds of
-// unpaused time (forever if negative). Returns -1 (curses ERR) on timeout.
+// unpaused time (forever if negative). Returns -1 (curses ERR) on timeout, or
+// early when save_and_quit arrives.
 int next_key( int timeout_ms );
 
 // Handles commands that arrived while the game was busy, without waiting.

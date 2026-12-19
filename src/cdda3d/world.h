@@ -15,8 +15,8 @@ namespace cdda3d
 class visibility_layer;
 
 // Positions are absolute map coordinates. Only what the engine says the
-// player sees is included: creatures by the engine's own sight check, items
-// only on tiles the visibility layer shows in detail.
+// player sees is included: creatures by the engine's own sight check, and
+// creatures and items only on tiles the visibility layer shows in detail.
 std::string world_message( map &here, avatar &player, const visibility_layer &visibility );
 
 } // namespace cdda3d

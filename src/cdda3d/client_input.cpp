@@ -12,6 +12,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "link.h"
+#include "save_and_quit.h"
 
 namespace cdda3d
 {
@@ -59,6 +60,8 @@ void handle_command( const std::string &line )
             set_paused( true );
         } else if( type == "resume" ) {
             set_paused( false );
+        } else if( type == "save_and_quit" ) {
+            request_save_and_quit();
         } else {
             DebugLog( D_WARNING, D_MAIN ) << "cdda3d: unknown command " << type;
         }
@@ -102,6 +105,9 @@ int next_key( const int timeout_ms )
     const bool waits_forever = timeout_ms < 0;
     const clock::time_point deadline = unpaused_now() + std::chrono::milliseconds( timeout_ms );
     while( paused || keys.empty() ) {
+        if( !paused && take_save_and_quit_wakeup() ) {
+            return -1;
+        }
         const int wait_ms = paused || waits_forever ? -1 : remaining_ms( deadline );
         if( !handle_next_line( wait_ms ) && !paused && !waits_forever && wait_ms == 0 ) {
             return -1;

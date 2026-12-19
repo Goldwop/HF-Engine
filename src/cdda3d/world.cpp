@@ -139,17 +139,26 @@ void write_creature( JsonOut &out, const avatar &player, Creature &creature,
     out.end_object();
 }
 
-void write_creatures( JsonOut &out, const map &here, avatar &player )
+// Seen by the engine's own sight check, on a tile that is shown in detail. A
+// glow-only tile (visible_dark) shows no creatures.
+bool is_shown( const map &here, const avatar &player, const Creature &creature,
+               const visibility_layer &visibility )
+{
+    return player.sees( here, creature ) && visibility.shows_detail( creature.pos_abs() );
+}
+
+void write_creatures( JsonOut &out, const map &here, avatar &player,
+                      const visibility_layer &visibility )
 {
     out.member( "creatures" );
     out.start_array();
     for( monster &critter : g->all_monsters() ) {
-        if( player.sees( here, critter ) ) {
+        if( is_shown( here, player, critter, visibility ) ) {
             write_creature( out, player, critter, critter.type->id.str() );
         }
     }
     for( npc &person : g->all_npcs() ) {
-        if( player.sees( here, person ) ) {
+        if( is_shown( here, player, person, visibility ) ) {
             write_creature( out, player, person, "npc" );
         }
     }
@@ -211,7 +220,7 @@ std::string world_message( map &here, avatar &player, const visibility_layer &vi
     out.member( "type", "world" );
     write_clock( out );
     write_player( out, player );
-    write_creatures( out, here, player );
+    write_creatures( out, here, player, visibility );
     write_items( out, here, player, visibility );
     write_messages( out );
     out.end_object();

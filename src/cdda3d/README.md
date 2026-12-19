@@ -2,7 +2,7 @@
 
 This folder connects the CDDA engine to the Hell Followed client over a
 loopback TCP connection. The protocol is described in `docs/PROTOCOL.md` of
-the Hell Followed project. The game itself calls the bridge in three places,
+the Hell Followed project. The game itself calls the bridge in a few places,
 each marked with a `// cdda3d:` comment:
 
 | Game file | Call | Why |
@@ -10,6 +10,10 @@ each marked with a `// cdda3d:` comment:
 | `input_context.cpp` | `cdda3d::on_input_wait( category )` | mode switch, world and visibility updates |
 | `do_turn.cpp` | `cdda3d::on_turn_start()` | client commands while the game is busy, pause |
 | `handle_action.cpp` | `cdda3d::unpaused_now()` | the real-time turn timer stops while paused |
+| `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit for the client |
+| `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
+| `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
+| `game.cpp` | `cdda3d::saving_scope` | the client waits while the engine saves |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,
 `src/third-party/CMakeLists.txt`) and ImTui's curses include are changed in
@@ -25,4 +29,6 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `bridge.h/.cpp` | the hooks the game calls |
 | `world.h/.cpp` | the world message |
 | `visibility.h/.cpp` | the per-tile visibility layer |
+| `status.h/.cpp` | the loading and saving messages |
+| `save_and_quit.h/.cpp` | the save_and_quit command |
 | `creature_ids.h/.cpp` | stable creature ids, saved with the game |

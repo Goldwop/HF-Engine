@@ -60,6 +60,7 @@
 #include "type_id.h"
 #include "ui_manager.h"
 #include "cata_imgui.h"
+#include "cdda3d/bridge.h" // cdda3d:
 
 #if defined(EMSCRIPTEN)
 #include <emscripten.h>
@@ -861,7 +862,9 @@ int main( int argc, const char *argv[] )
 
         shared_ptr_fast<ui_adaptor> ui = g->create_or_get_main_ui_adaptor();
         get_event_bus().send<event_type::game_begin>( getVersionString() );
+        cdda3d::set_in_game( true ); // cdda3d:
         while( !do_turn() ) {}
+        cdda3d::set_in_game( false ); // cdda3d:
     }
 
     exit_handler( -999 );

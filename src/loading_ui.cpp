@@ -1,6 +1,7 @@
 #include "loading_ui.h"
 
 #include "cached_options.h"
+#include "cdda3d/status.h" // cdda3d:
 #include "options.h"
 #include "input.h"
 #include "output.h"
@@ -154,6 +155,7 @@ void loading_ui::show( const std::string &context, const std::string &step )
     if( test_mode ) {
         return;
     }
+    cdda3d::on_loading( context, step ); // cdda3d:
     update_state( context, step );
     ui_manager::redraw();
     refresh_display();
@@ -170,5 +172,6 @@ void loading_ui::done()
         delete gLUI->bg;
         delete gLUI;
         gLUI = nullptr;
+        cdda3d::on_loading_done(); // cdda3d:
     }
 }
