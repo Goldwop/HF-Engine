@@ -76,6 +76,10 @@ chunk read_chunk( const map &here, const avatar &player, const visibility_layer 
                 }
                 continue;
             }
+            if( visibility.at( p ) == tile_visibility::outline ) {
+                result.set( tile, outline_terrain( p ), none );
+                continue;
+            }
             const memorized_tile &memory = player.get_memorized_tile( p );
             const ter_str_id known( memory.get_ter_id() );
             const bool air = known.is_valid() && known->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
@@ -212,6 +216,7 @@ void send_changed_terrain( const map &here, const avatar &player,
 void forget_sent_terrain()
 {
     sent.clear();
+    forget_outlines();
 }
 
 } // namespace cdda3d

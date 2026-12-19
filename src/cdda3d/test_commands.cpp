@@ -1,34 +1,98 @@
 #include "test_commands.h"
 
 #include <cstdlib>
+#include <functional>
+#include <map>
+#include <string>
 
+#include "calendar.h"
+#include "field_type.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "item.h"
 #include "map.h"
 #include "mapdata.h"
+#include "trap.h"
 #include "type_id.h"
+#include "units.h"
 
 namespace cdda3d
 {
 
+namespace
+{
+
+using test_command = std::function<void( map &, const tripoint_bub_ms &, const JsonObject & )>;
+
+const std::map<std::string, test_command> &test_commands()
+{
+    static const std::map<std::string, test_command> commands = {
+        {
+            "test_set_terrain", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.ter_set( p, ter_str_id( command.get_string( "terrain" ) ) );
+                here.furn_set( p, furn_str_id::NULL_ID() );
+            }
+        },
+        {
+            "test_set_furniture", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.furn_set( p, furn_str_id( command.get_string( "furniture" ) ) );
+            }
+        },
+        {
+            "test_set_trap", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.trap_set( p, trap_str_id( command.get_string( "trap" ) ) );
+            }
+        },
+        {
+            "test_add_field", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.add_field( p, field_type_str_id( command.get_string( "field" ) ), 1 );
+            }
+        },
+        {
+            "test_add_item", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.add_item( p, item( itype_id( command.get_string( "item" ) ), calendar::turn ) );
+            }
+        },
+        {
+            "test_add_vehicle", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                here.add_vehicle( vproto_id( command.get_string( "vehicle" ) ), p, 0_degrees );
+            }
+        },
+        {
+            "test_spawn_monster", []( map &, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                g->place_critter_at( mtype_id( command.get_string( "monster" ) ), p );
+            }
+        },
+        {
+            "test_place_player", []( map &, const tripoint_bub_ms & p, const JsonObject & )
+            {
+                g->place_player( p );
+            }
+        },
+    };
+    return commands;
+}
+
+} // namespace
+
 bool handle_test_command( const std::string &type, const JsonObject &command )
 {
     static const bool enabled = std::getenv( "CDDA3D_TEST" ) != nullptr;
-    if( !enabled || ( type != "test_set_terrain" && type != "test_place_player" &&
-                      type != "test_spawn_monster" ) ) {
+    const auto found = test_commands().find( type );
+    if( !enabled || found == test_commands().end() ) {
         return false;
     }
     map &here = get_map();
     const tripoint_bub_ms p = here.get_bub( tripoint_abs_ms( command.get_int( "x" ),
                               command.get_int( "y" ), command.get_int( "z" ) ) );
-    if( type == "test_set_terrain" ) {
-        here.ter_set( p, ter_str_id( command.get_string( "terrain" ) ) );
-        here.furn_set( p, furn_str_id::NULL_ID() );
-    } else if( type == "test_spawn_monster" ) {
-        g->place_critter_at( mtype_id( command.get_string( "monster" ) ), p );
-    } else {
-        g->place_player( p );
-    }
+    found->second( here, p, command );
     return true;
 }
 

@@ -2,7 +2,8 @@
 //
 // Tiles the player sees in detail carry the true terrain. All others carry
 // what the avatar's map memory holds, which may be out of date, so a change
-// out of sight never reaches the client until the tile is seen again.
+// out of sight never reaches the client until the tile is seen again. The unseen
+// outside of a partly known building is sent as it was when first drawn.
 #pragma once
 #ifndef CATA_SRC_CDDA3D_TERRAIN_H
 #define CATA_SRC_CDDA3D_TERRAIN_H

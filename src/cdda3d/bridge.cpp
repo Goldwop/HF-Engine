@@ -83,7 +83,7 @@ void send_world()
     for( const visibility_layer &layer : layers ) {
         send_line( visibility_message( layer, cost_us ) );
     }
-    send_line( world_message( here, player, layers.front() ) );
+    send_line( world_message( here, player, layers ) );
 }
 
 } // namespace

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <sstream>
+#include <unordered_map>
 
 #include "avatar.h"
 #include "creature.h"
@@ -158,6 +159,174 @@ std::optional<tile_visibility> seen_from_side( const map &here, const avatar &pl
     return best;
 }
 
+// Terrain ids of the outlines drawn so far.
+std::unordered_map<tripoint_abs_ms, std::string> outlines;
+
+bool is_building_part( const ter_t &type )
+{
+    // An open door has no flag, but can be closed.
+    return type.has_flag( ter_furn_flag::TFLAG_WALL ) || type.has_flag( ter_furn_flag::TFLAG_WINDOW ) ||
+           type.has_flag( ter_furn_flag::TFLAG_DOOR ) || !type.close.is_null();
+}
+
+// Finds the outsides of buildings: on the player's level the walls, windows and
+// doors between indoors and outdoors, above it whatever has air beside or over it.
+class building_outline
+{
+    public:
+        building_outline( const map &here, const view_square &view, const int ground ) :
+            here( here ), view( view ), ground( ground ) {}
+
+        // Marks the unseen outside of every building of which some outside is
+        // known. `levels` start at the player's and go up.
+        void mark( std::vector<visibility_layer> &levels ) {
+            const size_t level_tiles = static_cast<size_t>( view.size ) * view.size;
+            reached.assign( levels.size() * level_tiles, false );
+            for( size_t level = 0; level < levels.size(); ++level ) {
+                for( size_t tile = 0; tile < level_tiles; ++tile ) {
+                    if( is_known( levels[level].tiles()[tile] ) ) {
+                        const tripoint place( tile % view.size, tile / view.size, level );
+                        if( is_outside( place ) && ( level > 0 || is_known_outdoors_beside( levels[0], place ) ) ) {
+                            reach( place );
+                        }
+                    }
+                }
+            }
+            while( !open.empty() ) {
+                const tripoint from = open.back();
+                open.pop_back();
+                visibility_layer &layer = levels[from.z];
+                if( layer.tiles()[static_cast<size_t>( from.y ) * view.size + from.x] == tile_visibility::unseen ) {
+                    layer.set( from.x, from.y, tile_visibility::outline );
+                    remember( from );
+                }
+                for( int dy = -1; dy <= 1; ++dy ) {
+                    for( int dx = -1; dx <= 1; ++dx ) {
+                        try_reach( from + tripoint( dx, dy, 0 ), levels.size() );
+                    }
+                }
+                try_reach( from + tripoint::above, levels.size() );
+                try_reach( from + tripoint::below, levels.size() );
+            }
+        }
+
+    private:
+        static bool is_known( const tile_visibility visibility ) {
+            return visibility == tile_visibility::remembered || is_detailed( visibility );
+        }
+
+        tripoint_bub_ms tile_at( const tripoint &place ) const {
+            return view.tile( place.x, place.y, ground + place.z );
+        }
+
+        bool is_in_view( const tripoint &place ) const {
+            return place.x >= 0 && place.y >= 0 && place.x < view.size && place.y < view.size;
+        }
+
+        bool is_outdoors( const tripoint_bub_ms &p ) const {
+            const ter_t &type = here.ter( p ).obj();
+            return !type.has_flag( ter_furn_flag::TFLAG_INDOORS ) && !is_building_part( type );
+        }
+
+        bool is_outside( const tripoint &place ) const {
+            const tripoint_bub_ms p = tile_at( place );
+            if( !here.inbounds( p ) ) {
+                return false;
+            }
+            const ter_t &type = here.ter( p ).obj();
+            if( place.z == 0 && !is_building_part( type ) ) {
+                return false;
+            }
+            // Treetops are no buildings.
+            if( place.z > 0 && ( is_open_air( here, p ) || type.has_flag( ter_furn_flag::TFLAG_SINGLE_SUPPORT ) ) ) {
+                return false;
+            }
+            if( place.z > 0 && ( p.z() == OVERMAP_HEIGHT || is_open_air( here, p + tripoint::above ) ) ) {
+                return true;
+            }
+            bool indoors = false;
+            bool outdoors = false;
+            for( const tripoint_bub_ms &beside : here.points_in_radius( p, 1 ) ) {
+                if( place.z > 0 ) {
+                    outdoors |= is_open_air( here, beside );
+                } else {
+                    indoors |= here.has_flag_ter( ter_furn_flag::TFLAG_INDOORS, beside );
+                    outdoors |= is_outdoors( beside );
+                }
+            }
+            return outdoors && ( indoors || place.z > 0 );
+        }
+
+        // From inside, a wall does not tell what the building looks like outside.
+        bool is_known_outdoors_beside( const visibility_layer &layer, const tripoint &place ) const {
+            for( int dy = -1; dy <= 1; ++dy ) {
+                for( int dx = -1; dx <= 1; ++dx ) {
+                    const tripoint beside = place + tripoint( dx, dy, 0 );
+                    if( is_in_view( beside ) && here.inbounds( tile_at( beside ) ) &&
+                        is_known( layer.tiles()[static_cast<size_t>( beside.y ) * view.size + beside.x] ) &&
+                        is_outdoors( tile_at( beside ) ) ) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        size_t index( const tripoint &place ) const {
+            return ( static_cast<size_t>( place.z ) * view.size + place.y ) * view.size + place.x;
+        }
+
+        void reach( const tripoint &place ) {
+            reached[index( place )] = true;
+            open.push_back( place );
+        }
+
+        void try_reach( const tripoint &place, const size_t levels ) {
+            if( is_in_view( place ) && place.z >= 0 && place.z < static_cast<int>( levels ) &&
+                !reached[index( place )] &&
+                ( outlines.count( here.get_abs( tile_at( place ) ) ) > 0 || is_outside( place ) ) ) {
+                reach( place );
+            }
+        }
+
+        // A door out of sight is taken to be closed.
+        void remember( const tripoint &place ) const {
+            const tripoint_bub_ms p = tile_at( place );
+            const ter_t &type = here.ter( p ).obj();
+            outlines.try_emplace( here.get_abs( p ), ( type.close.is_null() ? type.id : type.close ).str() );
+        }
+
+        const map &here;
+        const view_square &view;
+        const int ground;
+        std::vector<bool> reached;
+        std::vector<tripoint> open;
+};
+
+// Adds the outlines to the layers of the player's level and those above it.
+void add_outlines( const map &here, const view_square &view, const int ground, const int top,
+                   std::vector<visibility_layer> &layers )
+{
+    std::vector<visibility_layer> levels;
+    for( int z = ground; z <= top; ++z ) {
+        const auto layer = std::find_if( layers.begin(), layers.end(), [&]( const visibility_layer & each ) {
+            return each.north_west().z() == z;
+        } );
+        levels.push_back( layer != layers.end() ? *layer :
+                          visibility_layer( here.get_abs( view.tile( 0, 0, z ) ), view.size ) );
+    }
+    building_outline( here, view, ground ).mark( levels );
+    layers.clear();
+    for( visibility_layer &level : levels ) {
+        const std::vector<tile_visibility> &tiles = level.tiles();
+        if( layers.empty() || std::any_of( tiles.begin(), tiles.end(), []( const tile_visibility each ) {
+        return each != tile_visibility::unseen;
+    } ) ) {
+            layers.push_back( std::move( level ) );
+        }
+    }
+}
+
 // The layer of a level other than the player's, or nothing if there is nothing
 // on it to draw. Only the tiles marked in `open` can show.
 std::optional<visibility_layer> read_other_level( map &here, avatar &player, const view_square &view,
@@ -280,6 +449,10 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player )
             layers.push_back( std::move( *layer ) );
         }
     }
+    // Underground, the outside of a place would give away the way through the rock.
+    if( center.z() >= 0 ) {
+        add_outlines( here, view, center.z(), top, layers );
+    }
     const int bottom = std::max( center.z() - fov_3d_z_range, -OVERMAP_DEPTH );
     for( int z = center.z() - 1; z >= bottom; --z ) {
         bool any_open = false;
@@ -299,6 +472,16 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player )
         }
     }
     return layers;
+}
+
+const std::string &outline_terrain( const tripoint_abs_ms &p )
+{
+    return outlines.at( p );
+}
+
+void forget_outlines()
+{
+    outlines.clear();
 }
 
 bool is_open_air( const map &here, const tripoint_bub_ms &p )

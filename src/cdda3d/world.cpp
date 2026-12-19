@@ -17,7 +17,6 @@
 #include "json.h"
 #include "looks_like.h"
 #include "map.h"
-#include "map_scale_constants.h"
 #include "messages.h"
 #include "monster_look.h"
 #include "monster.h"
@@ -27,6 +26,7 @@
 #include "output.h"
 #include "player_activity.h"
 #include "threat.h"
+#include "tile_objects.h"
 #include "visibility.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -201,34 +201,6 @@ void write_creatures( JsonOut &out, const map &here, const avatar &player )
     out.end_array();
 }
 
-// Item piles on tiles the player sees in detail, in the engine's order.
-void write_items( JsonOut &out, map &here, const avatar &player,
-                  const visibility_layer &visibility )
-{
-    out.member( "items" );
-    out.start_array();
-    const tripoint_bub_ms center = player.pos_bub( here );
-    for( int dy = -MAX_VIEW_DISTANCE; dy <= MAX_VIEW_DISTANCE; ++dy ) {
-        for( int dx = -MAX_VIEW_DISTANCE; dx <= MAX_VIEW_DISTANCE; ++dx ) {
-            const tripoint_bub_ms p = center + point( dx, dy );
-            if( !here.inbounds( p ) || !visibility.shows_detail( here.get_abs( p ) ) ||
-                !here.has_items( p ) ) {
-                continue;
-            }
-            out.start_object();
-            write_position( out, here.get_abs( p ) );
-            out.member( "items" );
-            out.start_array();
-            for( const item &thing : here.i_at( p ) ) {
-                out.write( thing.typeId().str() );
-            }
-            out.end_array();
-            out.end_object();
-        }
-    }
-    out.end_array();
-}
-
 void write_messages( JsonOut &out )
 {
     out.member( "messages" );
@@ -281,7 +253,8 @@ void write_sky( JsonOut &out, const map &here, const visibility_layer &visibilit
 
 } // namespace
 
-std::string world_message( map &here, avatar &player, const visibility_layer &visibility )
+std::string world_message( const map &here, avatar &player,
+                           const std::vector<visibility_layer> &layers )
 {
     std::ostringstream text;
     JsonOut out( text );
@@ -289,10 +262,10 @@ std::string world_message( map &here, avatar &player, const visibility_layer &vi
     out.member( "type", "world" );
     write_clock( out, player );
     out.member( "new_threat", take_new_threat() );
-    write_sky( out, here, visibility );
+    write_sky( out, here, layers.front() );
     write_player( out, player );
     write_creatures( out, here, player );
-    write_items( out, here, player, visibility );
+    write_tile_objects( out, here, player, layers );
     write_messages( out );
     out.end_object();
     return text.str();

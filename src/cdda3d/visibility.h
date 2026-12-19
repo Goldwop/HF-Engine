@@ -27,6 +27,7 @@ enum class tile_visibility : uint8_t {
     visible_dark = 2, // only a glow is visible, no detail (engine: lit_level::BRIGHT_ONLY)
     visible_dim = 3,  // visible in low light (engine: lit_level::LOW)
     visible_lit = 4,  // visible in normal or bright light (engine: LIT or BRIGHT)
+    outline = 5,      // never seen, but the outside of a building that is partly known
 };
 
 // A square of tiles centred on the player, MAX_VIEW_DISTANCE tiles each way,
@@ -49,6 +50,11 @@ class visibility_layer
         int size_;
         std::vector<tile_visibility> tiles_; // row by row, from the north-west corner
 };
+
+// The terrain of a tile in the outline state: what stood there when the outline
+// was first drawn, so that later changes out of sight do not show.
+const std::string &outline_terrain( const tripoint_abs_ms &p );
+void forget_outlines();
 
 // Reads the layers from the engine's own visibility cache and map memory: the
 // player's level first, then the other levels that have something to draw.
