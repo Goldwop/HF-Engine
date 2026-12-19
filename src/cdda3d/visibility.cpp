@@ -132,6 +132,32 @@ void memorize_seen( const map &here, avatar &player, const tripoint_bub_ms &p )
     }
 }
 
+// The engine's sight never shows a tile with a floor from below, though its
+// sides are in plain view. A tile above is seen through a side that faces the
+// player with open air in front of it, when that air is seen.
+std::optional<tile_visibility> seen_from_side( const map &here, const avatar &player,
+        const tripoint_bub_ms &p, const visibility_variables &variables, const level_cache &cache )
+{
+    const tripoint_bub_ms viewer = player.pos_bub( here );
+    const int east = ( viewer.x() > p.x() ) - ( viewer.x() < p.x() );
+    const int south = ( viewer.y() > p.y() ) - ( viewer.y() < p.y() );
+    std::optional<tile_visibility> best;
+    for( const point &side : {
+             point( east, 0 ), point( 0, south )
+         } ) {
+        const tripoint_bub_ms air = p + side;
+        if( side == point::zero || !here.inbounds( air ) || !is_open_air( here, air ) ) {
+            continue;
+        }
+        const tile_visibility state = classify( here, player, air, variables, cache );
+        // The states a side can take are ordered by how much they show.
+        if( is_detailed( state ) && ( !best || state > *best ) ) {
+            best = state;
+        }
+    }
+    return best;
+}
+
 // The layer of a level other than the player's, or nothing if there is nothing
 // on it to draw. Only the tiles marked in `open` can show.
 std::optional<visibility_layer> read_other_level( map &here, avatar &player, const view_square &view,
@@ -148,6 +174,9 @@ std::optional<visibility_layer> read_other_level( map &here, avatar &player, con
                 continue;
             }
             tile_visibility state = classify( here, player, p, variables, cache );
+            if( z > player.posz() && !is_detailed( state ) && !is_open_air( here, p ) ) {
+                state = seen_from_side( here, player, p, variables, cache ).value_or( state );
+            }
             if( state == tile_visibility::unseen ) {
                 continue;
             }
