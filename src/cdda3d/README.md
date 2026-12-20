@@ -23,6 +23,7 @@ each marked with a `// cdda3d:` comment:
 | `game_inventory.cpp` | `cdda3d::has_chosen_item()`, `chosen_item()` | an item chosen in the client needs no menu |
 | `handle_action.cpp` | `cdda3d::has_chosen_item()` | eating a chosen item does not ask about grazing |
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
+| `messages.h/.cpp` | adds `Messages::recent_entries()` | the log with its kinds, times and repeats |
 | `game.cpp` | `cdda3d::show_achievement()` | the client shows the popup, and the game goes on |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,

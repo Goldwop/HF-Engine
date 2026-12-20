@@ -376,6 +376,16 @@ class messages_impl
             return result;
         }
 
+        // cdda3d: for the client's message log
+        std::vector<Messages::recent_entry> recent_entries( size_t count ) const {
+            std::vector<Messages::recent_entry> result;
+            for( size_t i = messages.size() - std::min( count, messages.size() ); i < messages.size(); ++i ) {
+                const game_message &msg = messages[i];
+                result.push_back( { msg.message, msg.timestamp_in_turns, msg.count, msg.type } );
+            }
+            return result;
+        }
+
         /** Refresh the cooldown timers, removing elapsed ones and making new ones if needed.
          * @param message The current message that needs to be checked.
          * @param flags Flags pertaining to the message.
@@ -434,6 +444,12 @@ bool message_exceeds_ttl( const game_message &message )
 std::vector<std::pair<std::string, std::string>> Messages::recent_messages( const size_t count )
 {
     return player_messages.recent_messages( count );
+}
+
+// cdda3d: for the client's message log
+std::vector<Messages::recent_entry> Messages::recent_entries( const size_t count )
+{
+    return player_messages.recent_entries( count );
 }
 
 bool Messages::has_debug_filter( debugmode::debug_filter type )

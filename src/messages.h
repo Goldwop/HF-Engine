@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h" // cdda3d: for recent_entry
 #include "coords_fwd.h"
 #include "debug.h"
 #include "enums.h"
@@ -26,6 +27,14 @@ namespace Messages
 {
 
 std::vector<std::pair<std::string, std::string>> recent_messages( size_t count );
+// cdda3d: the same with everything the client colours and counts by.
+struct recent_entry {
+    std::string text;
+    time_point time;
+    int count;
+    game_message_type type;
+};
+std::vector<recent_entry> recent_entries( size_t count );
 bool has_debug_filter( debugmode::debug_filter type );
 void add_msg( std::string msg );
 void add_msg( const game_message_params &params, std::string msg );
