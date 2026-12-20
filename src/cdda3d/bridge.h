@@ -11,6 +11,8 @@
 
 #include "coordinates.h"
 
+class input_context;
+
 namespace cdda3d
 {
 
@@ -22,7 +24,7 @@ void on_input_wait( const std::string &input_category );
 // The action an input wait of this category returns instead of waiting for a
 // key, because a client command asks for it, or nullptr to wait as usual.
 // Called by input_context::handle_input().
-const std::string *requested_action( const std::string &input_category );
+const std::string *requested_action( const input_context &context, const std::string &input_category );
 
 // While one exists, the game asks for a direction ("Smash where?"). It waits in
 // the gameplay category then, but the client has to show it as a menu.

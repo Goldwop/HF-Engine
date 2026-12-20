@@ -89,7 +89,7 @@ void send_world()
     for( const visibility_layer &layer : shown ) {
         send_line( visibility_message( layer, cost_us ) );
     }
-    send_changed_vehicles( here, shown );
+    send_changed_vehicles( here, player, shown );
     send_changed_items( player );
     send_line( world_message( here, player, shown ) );
 }
@@ -120,13 +120,13 @@ direction_prompt::~direction_prompt()
     asks_direction = false;
 }
 
-const std::string *requested_action( const std::string &input_category )
+const std::string *requested_action( const input_context &context, const std::string &input_category )
 {
     if( asks_direction && knows_direction() ) {
         return take_direction();
     }
     const std::string &category = category_for_client( input_category );
-    if( const std::string *action = save_and_quit_action( category ) ) {
+    if( const std::string *action = save_and_quit_action( context, category ) ) {
         return action;
     }
     // Before the others, so that the last one's direction never answers for them.

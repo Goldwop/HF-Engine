@@ -12,6 +12,7 @@ each marked with a `// cdda3d:` comment:
 | `handle_action.cpp` | `cdda3d::turn_timer_start()`, `unpaused_now()` | the real-time turn timer stops while paused, and starts after a step or attack is over |
 | `input_context.cpp` | `cdda3d::requested_action( category )` | save and quit, moves, attacks and interactions, for the client |
 | `melee.cpp`, `monster.cpp`, `mattack_actors.cpp` | `cdda3d::melee_report` | combat events |
+| `vehicle_move.cpp`, `map.cpp` | `cdda3d::crash_report`, `report_crash()` | crash events |
 | `activity_type.h/.cpp` | adds `activity_type::get_all()` | the id catalog |
 | `main.cpp` | `cdda3d::set_in_game()` | whether a game is loaded |
 | `loading_ui.cpp` | `cdda3d::on_loading()`, `on_loading_done()` | loading screen |
@@ -22,6 +23,7 @@ each marked with a `// cdda3d:` comment:
 | `game_inventory.cpp` | `cdda3d::has_chosen_item()`, `chosen_item()` | an item chosen in the client needs no menu |
 | `handle_action.cpp` | `cdda3d::has_chosen_item()` | eating a chosen item does not ask about grazing |
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
+| `game.cpp` | `cdda3d::show_achievement()` | the client shows the popup, and the game goes on |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,
 `src/third-party/CMakeLists.txt`) and ImTui's curses include are changed in
@@ -38,6 +40,9 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `world.h/.cpp` | the world message |
 | `tile_objects.h/.cpp` | vehicles, traps, fields and items in the world message |
 | `vehicles.h/.cpp` | the vehicle messages: each vehicle whole, at its mount points |
+| `vehicle_memory.h/.cpp` | vehicles as last seen, saved with the game |
+| `crash.h/.cpp` | the crash message |
+| `achievement_popup.h/.cpp` | the achievement message |
 | `carried_items.h/.cpp` | the inventory message, the quickbar slots, and using an item |
 | `interaction.h/.cpp` | what the player can do beside them, and the interact command |
 | `tile_info.h/.cpp` | the info message, the answer to look |

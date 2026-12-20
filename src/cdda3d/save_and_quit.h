@@ -7,6 +7,8 @@
 
 #include <string>
 
+class input_context;
+
 namespace cdda3d
 {
 
@@ -22,7 +24,7 @@ bool take_save_and_quit_wakeup();
 // The action that brings the game closer to saving, for an input wait of this
 // category, or nullptr if nothing was requested. If the game is over, or a menu
 // does not close, it drops the request and tells the client.
-const std::string *save_and_quit_action( const std::string &input_category );
+const std::string *save_and_quit_action( const input_context &context, const std::string &input_category );
 
 } // namespace cdda3d
 

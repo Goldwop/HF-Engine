@@ -18,6 +18,7 @@
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "submap.h"
+#include "vehicle_memory.h"
 
 namespace cdda3d
 {
@@ -146,10 +147,8 @@ void memorize_seen( const map &here, open_air &air, avatar &player, const tripoi
     if( air.at( p ) && memory.get_ter_id().empty() ) {
         return;
     }
-    static const std::string none;
     const std::string &terrain = here.ter( p ).id().str();
-    const furn_id furniture = here.furn( p );
-    const std::string &decoration = furniture ? furniture.id().str() : none;
+    const std::string decoration = decoration_at( here, p );
     if( memory.get_ter_id() != terrain || memory.get_dec_id() != decoration ) {
         player.memorize_terrain( abs, terrain, 0, 0 );
         player.memorize_decoration( abs, decoration, 0, 0 );
@@ -520,16 +519,19 @@ bool is_open_air( const map &here, const tripoint_bub_ms &p )
     return here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && !here.furn( p );
 }
 
+bool is_tile_shown( const map &here, const avatar &player, const tripoint_bub_ms &p )
+{
+    return here.inbounds( p ) && is_drawn_level( here, player.pos_bub( here ), p ) &&
+           is_detailed( classify( here, player, p, here.get_visibility_variables_cache(),
+                                  here.get_cache_ref( p.z() ) ) );
+}
+
 bool is_creature_shown( const map &here, const avatar &player, const Creature &creature )
 {
     if( creature.is_avatar() ) {
         return true;
     }
-    const tripoint_bub_ms p = creature.pos_bub( here );
-    return here.inbounds( p ) && is_drawn_level( here, player.pos_bub( here ), p ) &&
-           player.sees( here, creature ) &&
-           is_detailed( classify( here, player, p, here.get_visibility_variables_cache(),
-                                  here.get_cache_ref( p.z() ) ) );
+    return is_tile_shown( here, player, creature.pos_bub( here ) ) && player.sees( here, creature );
 }
 
 std::string visibility_message( const visibility_layer &layer, const long long cost_us )

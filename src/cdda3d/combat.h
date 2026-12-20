@@ -32,6 +32,10 @@ class melee_report
         tripoint_abs_ms target_place_;
 };
 
+// A vehicle hit a creature that the player sees. The vehicle's id is 0 if it is not seen.
+void report_run_over( int vehicle, const std::string &target, const tripoint_abs_ms &target_place,
+                      int damage );
+
 } // namespace cdda3d
 
 #endif // CATA_SRC_CDDA3D_COMBAT_H

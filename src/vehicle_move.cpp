@@ -1,3 +1,4 @@
+#include "cdda3d/crash.h" // cdda3d:
 #include "vehicle.h" // IWYU pragma: associated
 
 #include <algorithm>
@@ -974,6 +975,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         // Hit nothing or we aren't actually hitting
         return ret;
     }
+    const cdda3d::crash_report crash( *this, p, is_body_collision ? critter : nullptr ); // cdda3d:
     stop_autodriving();
     // Calculate mass AFTER checking for collision
     //  because it involves iterating over all cargo
@@ -1228,6 +1230,7 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     }
 
     ret.imp = part_dmg;
+    crash.send( part_dmg, smashed && ret.type == veh_coll_bashable ); // cdda3d:
     return ret;
 }
 

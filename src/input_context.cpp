@@ -444,7 +444,7 @@ const std::string &input_context::handle_input( const int timeout )
     cdda3d::on_input_wait( category ); // cdda3d: tell the client what the game waits for
     while( true ) {
         // cdda3d: a command from the client may answer this wait
-        if( const std::string *requested = cdda3d::requested_action( category ) ) {
+        if( const std::string *requested = cdda3d::requested_action( *this, category ) ) {
             result = requested;
             break;
         }

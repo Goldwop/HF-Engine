@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 
+#include "achievement.h"
 #include "avatar.h"
 #include "calendar.h"
 #include "field_type.h"
@@ -80,6 +81,26 @@ const std::map<std::string, test_command> &test_commands()
             }
         },
         {
+            "test_push_vehicle", []( map & here, const tripoint_bub_ms & p, const JsonObject & command )
+            {
+                // Rolls ahead, in hundredths of a mile per hour.
+                if( const optional_vpart_position part = here.veh_at( p ) ) {
+                    part->vehicle().velocity = command.get_int( "velocity" );
+                }
+            }
+        },
+        {
+            "test_break_parts", []( map & here, const tripoint_bub_ms & p, const JsonObject & )
+            {
+                if( const optional_vpart_position part = here.veh_at( p ) ) {
+                    vehicle &car = part->vehicle();
+                    for( const int index : car.parts_at_relative( part->mount_pos(), true ) ) {
+                        car.set_hp( car.part( index ), 0, true );
+                    }
+                }
+            }
+        },
+        {
             "test_spawn_monster", []( map &, const tripoint_bub_ms & p, const JsonObject & command )
             {
                 g->place_critter_at( mtype_id( command.get_string( "monster" ) ), p );
@@ -96,6 +117,15 @@ const std::map<std::string, test_command> &test_commands()
             "test_kill_player", []( map &, const tripoint_bub_ms &, const JsonObject & )
             {
                 get_avatar().set_all_parts_hp_cur( 0 );
+            }
+        },
+        {
+            "test_give_achievement", []( map &, const tripoint_bub_ms &, const JsonObject & command )
+            {
+                const achievement_id id( command.get_string( "achievement" ) );
+                if( get_achievements().is_completed( id ) == achievement_completion::pending ) {
+                    get_achievements().report_achievement( &id.obj(), achievement_completion::completed );
+                }
             }
         },
         {

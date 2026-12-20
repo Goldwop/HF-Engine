@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -19,7 +21,9 @@
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "vehicle_memory.h"
 #include "visibility.h"
+#include "vpart_position.h"
 #include "vpart_range.h"
 
 namespace cdda3d
@@ -33,46 +37,159 @@ struct sent_vehicle {
     std::string parts; // the last "vehicle" message
 };
 
+// A vehicle of this turn: what the player sees of it, and remembers of the rest.
+struct shown_vehicle {
+    const vehicle *car;
+    known_vehicle known;
+    bool in_sight; // at least a part of it
+};
+
 std::map<const vehicle *, sent_vehicle> sent;
-std::vector<const vehicle *> seen; // in this turn
+std::vector<shown_vehicle> shown; // in this turn
+// What is stored with the vehicles, so that it is read only once.
+std::map<const vehicle *, std::optional<known_vehicle>> recalled;
 int next_id = 1;
 
-using parts_by_mount = std::map<std::pair<int, int>, std::vector<const vehicle_part *>>;
+using visibility_layers = std::vector<visibility_layer>;
 
-bool is_shown( const std::vector<visibility_layer> &layers, const tripoint_abs_ms &p )
+bool is_shown( const visibility_layers &layers, const tripoint_abs_ms &p )
 {
     return std::any_of( layers.begin(), layers.end(), [&p]( const visibility_layer & layer ) {
         return layer.shows_detail( p );
     } );
 }
 
-parts_by_mount seen_parts( const vehicle &car, const std::vector<visibility_layer> &layers )
+bool is_shown_as_memory( const visibility_layers &layers, const tripoint_abs_ms &p )
 {
-    parts_by_mount found;
+    return std::any_of( layers.begin(), layers.end(), [&p]( const visibility_layer & layer ) {
+        return layer.at( p ) == tile_visibility::remembered;
+    } );
+}
+
+// How far the wheels are turned: the way to the direction it is going to face, -180 to 180.
+double steering_of( const vehicle &car )
+{
+    return std::remainder( units::to_degrees( car.turn_dir - car.face.dir() ), 360.0 );
+}
+
+// The middle is the mean of its mount points, and of the tiles that they are on now, relative to
+// the vehicle's position. Of the whole vehicle, so that it does not shift as more
+// of it comes into view. At a diagonal the engine's tiles form a longer, skewed shape than the
+// vehicle has. Put middle on middle, a model of the true shape is as close to them as it gets.
+void find_middle( const vehicle &car, known_vehicle &found )
+{
+    std::map<std::pair<int, int>, tripoint_rel_ms> tiles;
+    for( const vpart_reference &part : car.get_all_parts() ) {
+        const vehicle_part &piece = part.part();
+        if( !piece.removed ) {
+            tiles.try_emplace( { piece.mount.x(), piece.mount.y() }, piece.precalc[0] );
+        }
+    }
+    const double count = std::max<double>( tiles.size(), 1.0 );
+    for( const auto &[mount, offset] : tiles ) {
+        found.middle[0] += mount.first / count;
+        found.middle[1] += mount.second / count;
+        found.middle_offset[0] += offset.x() / count;
+        found.middle_offset[1] += offset.y() / count;
+    }
+}
+
+// The vehicle as it is now, with the tiles that the player sees in detail.
+known_vehicle look_at( const vehicle &car, const visibility_layers &layers )
+{
+    known_vehicle found;
+    found.place = car.pos_abs();
     for( const vpart_reference &part : car.get_all_parts() ) {
         const vehicle_part &piece = part.part();
         if( !piece.removed && !piece.hidden && is_shown( layers, car.abs_part_pos( piece ) ) ) {
-            found[ { piece.mount.x(), piece.mount.y() } ].push_back( &piece );
+            // Where the engine puts this tile for the way the vehicle faces.
+            known_tile &tile = found.tiles.try_emplace( { piece.mount.x(), piece.mount.y() },
+                               known_tile{ piece.precalc[0], {} } ).first->second;
+            tile.parts.push_back( { piece.info().id.str(), piece.variant, piece.is_broken(), piece.open,
+                                    to_degrees( piece.direction ) } );
         }
+    }
+    if( !found.tiles.empty() ) {
+        found.facing = to_degrees( car.face.dir() );
+        found.steering = steering_of( car );
+        find_middle( car, found );
     }
     return found;
 }
 
-void write_part( JsonOut &out, const vehicle_part &part )
+std::optional<known_vehicle> &recalled_of( const vehicle &car )
+{
+    const auto [entry, is_new] = recalled.try_emplace( &car );
+    if( is_new ) {
+        entry->second = recall( car );
+    } else if( entry->second && entry->second->place != car.pos_abs() ) {
+        entry->second.reset(); // the engine has forgotten it as well
+    }
+    return entry->second;
+}
+
+// What the player knows of a vehicle, or nothing. Keeps it for when it is out of sight.
+std::optional<shown_vehicle> show( const map &here, const avatar &player, vehicle &car,
+                                   const visibility_layers &layers )
+{
+    known_vehicle now = look_at( car, layers );
+    const bool in_sight = !now.tiles.empty();
+    std::optional<known_vehicle> &before = recalled_of( car );
+    if( in_sight && !is_memorable( here, car ) ) {
+        before.reset();
+        forget( car );
+        return shown_vehicle{ &car, std::move( now ), true };
+    }
+    if( !before ) {
+        if( !in_sight ) {
+            return std::nullopt;
+        }
+        before = now;
+    }
+    // Its tiles out of sight stay as they were, for as long as the engine remembers them.
+    known_vehicle known = in_sight ? now : *before;
+    known_vehicle drawn = known;
+    if( !in_sight ) {
+        known.tiles.clear();
+        drawn.tiles.clear();
+    }
+    for( const auto &[mount, tile] : before->tiles ) {
+        const tripoint_abs_ms place = before->place + tile.offset;
+        if( !is_shown( layers, place ) && is_vehicle_remembered( player, place ) ) {
+            known.tiles.try_emplace( mount, tile );
+            if( is_shown_as_memory( layers, place ) ) {
+                drawn.tiles.try_emplace( mount, tile );
+            }
+        }
+    }
+    if( known.tiles.empty() ) {
+        before.reset();
+        forget( car );
+        return std::nullopt;
+    }
+    remember( car, known );
+    before = std::move( known );
+    if( drawn.tiles.empty() ) {
+        return std::nullopt;
+    }
+    return shown_vehicle{ &car, std::move( drawn ), in_sight };
+}
+
+void write_part( JsonOut &out, const known_part &part )
 {
     out.start_object();
-    out.member( "id", part.info().id.str() );
+    out.member( "id", part.id );
     if( !part.variant.empty() ) {
         out.member( "variant", part.variant );
     }
-    if( part.is_broken() ) {
+    if( part.broken ) {
         out.member( "broken", true );
     }
     if( part.open ) {
         out.member( "open", true );
     }
-    if( part.direction != 0_degrees ) {
-        out.member( "direction", to_degrees( part.direction ) );
+    if( part.direction != 0.0 ) {
+        out.member( "direction", part.direction );
     }
     out.end_object();
 }
@@ -95,7 +212,7 @@ int look_of( vehicle &car )
     return look;
 }
 
-std::string vehicle_message( const int id, vehicle &car, const parts_by_mount &tiles )
+std::string vehicle_message( const int id, vehicle &car, const known_vehicle &known )
 {
     std::ostringstream text;
     JsonOut out( text );
@@ -106,16 +223,14 @@ std::string vehicle_message( const int id, vehicle &car, const parts_by_mount &t
     out.member( "look", look_of( car ) );
     out.member( "tiles" );
     out.start_array();
-    for( const auto &[mount, parts] : tiles ) {
-        // Where the engine puts this tile for the way the vehicle faces.
-        const tripoint_rel_ms &offset = parts.front()->precalc[0];
+    for( const auto &[mount, tile] : known.tiles ) {
         out.start_object();
         out.member( "mount", std::vector<int> { mount.first, mount.second } );
-        out.member( "offset", std::vector<int> { offset.x(), offset.y(), offset.z() } );
+        out.member( "offset", std::vector<int> { tile.offset.x(), tile.offset.y(), tile.offset.z() } );
         out.member( "parts" );
         out.start_array();
-        for( const vehicle_part *part : parts ) {
-            write_part( out, *part );
+        for( const known_part &part : tile.parts ) {
+            write_part( out, part );
         }
         out.end_array();
         out.end_object();
@@ -130,97 +245,89 @@ double metres_per_second( const int velocity )
     return velocity / 100.0 * 0.44704; // the engine counts in hundredths of a mile per hour
 }
 
-// How far the wheels are turned: the way to the direction it is going to face, -180 to 180.
-double steering_of( const vehicle &car )
-{
-    return std::remainder( units::to_degrees( car.turn_dir - car.face.dir() ), 360.0 );
-}
-
 bool is_driven_by_player( const vehicle &car )
 {
-    const avatar &player = get_avatar();
-    if( !player.controlling_vehicle ) {
-        return false;
-    }
-    const optional_vpart_position part = get_map().veh_at( player.pos_abs() );
-    return part && &part->vehicle() == &car;
+    return get_avatar().controlling_vehicle && is_player_in( car );
 }
 
-// Where the middle of a vehicle is: the mean of its mount points, and of the tiles that they are on
-// now, relative to the vehicle's position. Of the whole vehicle, so that it does not shift as more
-// of it comes into view. At a diagonal the engine's tiles form a longer, skewed shape than the
-// vehicle has. Put middle on middle, a model of the true shape is as close to them as it gets.
-void write_middle( JsonOut &out, const vehicle &car )
+// Whether a roof of the vehicle hides the player from above.
+bool covers_player( const vehicle &car )
 {
-    std::map<std::pair<int, int>, tripoint_rel_ms> tiles;
-    for( const vpart_reference &part : car.get_all_parts() ) {
-        const vehicle_part &piece = part.part();
-        if( !piece.removed ) {
-            tiles.try_emplace( { piece.mount.x(), piece.mount.y() }, piece.precalc[0] );
-        }
-    }
-    double mount_x = 0.0;
-    double mount_y = 0.0;
-    double offset_x = 0.0;
-    double offset_y = 0.0;
-    for( const auto &[mount, offset] : tiles ) {
-        mount_x += mount.first;
-        mount_y += mount.second;
-        offset_x += offset.x();
-        offset_y += offset.y();
-    }
-    const double count = std::max<double>( tiles.size(), 1.0 );
-    out.member( "middle", std::vector<double> { mount_x / count, mount_y / count } );
-    out.member( "middle_offset", std::vector<double> { offset_x / count, offset_y / count } );
+    const optional_vpart_position part = get_map().veh_at( get_avatar().pos_abs() );
+    return part && &part->vehicle() == &car &&
+           car.part_with_feature( part->mount_pos(), VPFLAG_ROOF, false ) >= 0;
 }
 
 } // namespace
 
-void send_changed_vehicles( const map &here, const std::vector<visibility_layer> &layers )
+bool is_player_in( const vehicle &car )
 {
-    seen.clear();
+    const optional_vpart_position part = get_map().veh_at( get_avatar().pos_abs() );
+    return part && &part->vehicle() == &car;
+}
+
+int sent_vehicle_id( const vehicle &car )
+{
+    const auto found = sent.find( &car );
+    return found != sent.end() ? found->second.id : 0;
+}
+
+void send_changed_vehicles( const map &here, const avatar &player,
+                            const std::vector<visibility_layer> &layers )
+{
+    shown.clear();
+    std::set<const vehicle *> present;
     // The engine has no const way to its vehicles.
     for( const wrapped_vehicle &found : const_cast<map &>( here ).get_vehicles() ) {
         vehicle &car = *found.v;
-        const parts_by_mount tiles = seen_parts( car, layers );
-        if( tiles.empty() ) {
+        present.insert( &car );
+        std::optional<shown_vehicle> seen = show( here, player, car, layers );
+        if( !seen ) {
+            sent.erase( &car );
             continue;
         }
-        seen.push_back( &car );
+        shown.push_back( std::move( *seen ) );
         const auto [entry, is_new] = sent.try_emplace( &car, sent_vehicle{ next_id, "" } );
         if( is_new ) {
             ++next_id;
         }
-        std::string message = vehicle_message( entry->second.id, car, tiles );
+        std::string message = vehicle_message( entry->second.id, car, shown.back().known );
         if( message != entry->second.parts ) {
             send_line( message );
             entry->second.parts = std::move( message );
         }
     }
-    // Both sides forget what is out of sight. It comes back with a new id.
-    for( auto entry = sent.begin(); entry != sent.end(); ) {
-        const bool is_seen = std::find( seen.begin(), seen.end(), entry->first ) != seen.end();
-        entry = is_seen ? std::next( entry ) : sent.erase( entry );
-    }
+    // Both sides forget what is neither seen nor remembered. It comes back with a new id.
+    const auto forget_absent = [&present]( auto & cars ) {
+        for( auto entry = cars.begin(); entry != cars.end(); ) {
+            entry = present.count( entry->first ) > 0 ? std::next( entry ) : cars.erase( entry );
+        }
+    };
+    forget_absent( sent );
+    forget_absent( recalled );
 }
 
 void write_vehicles( JsonOut &out )
 {
     out.member( "vehicles" );
     out.start_array();
-    for( const vehicle *car : seen ) {
-        const tripoint_abs_ms place = car->pos_abs();
+    for( const shown_vehicle &entry : shown ) {
+        const known_vehicle &known = entry.known;
         out.start_object();
-        out.member( "id", sent.at( car ).id );
-        out.member( "x", place.x() );
-        out.member( "y", place.y() );
-        out.member( "z", place.z() );
-        write_middle( out, *car );
-        out.member( "facing", to_degrees( car->face.dir() ) );
-        out.member( "steering", steering_of( *car ) );
-        out.member( "speed", metres_per_second( car->velocity ) );
-        if( is_driven_by_player( *car ) ) {
+        out.member( "id", sent.at( entry.car ).id );
+        out.member( "x", known.place.x() );
+        out.member( "y", known.place.y() );
+        out.member( "z", known.place.z() );
+        out.member( "middle", std::vector<double>( known.middle.begin(), known.middle.end() ) );
+        out.member( "middle_offset", std::vector<double>( known.middle_offset.begin(), known.middle_offset.end() ) );
+        out.member( "facing", known.facing );
+        out.member( "steering", known.steering );
+        out.member( "speed", entry.in_sight ? metres_per_second( entry.car->velocity ) : 0.0 );
+        if( is_driven_by_player( *entry.car ) ) {
             out.member( "driving", true );
+        }
+        if( covers_player( *entry.car ) ) {
+            out.member( "covers_player", true );
         }
         out.end_object();
     }
@@ -230,7 +337,8 @@ void write_vehicles( JsonOut &out )
 void forget_sent_vehicles()
 {
     sent.clear();
-    seen.clear();
+    shown.clear();
+    recalled.clear();
 }
 
 } // namespace cdda3d

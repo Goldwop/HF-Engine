@@ -93,4 +93,20 @@ void melee_report::hit( const dealt_damage_instance &dealt, const bool critical,
     } );
 }
 
+void report_run_over( const int vehicle, const std::string &target,
+                      const tripoint_abs_ms &target_place, const int damage )
+{
+    send_attack( "", target, target_place, [&]( JsonOut & out ) {
+        out.member( "hit", true );
+        out.member( "critical", false );
+        out.member( "damage", damage );
+        out.member( "damage_type", damage > 0 ? "bash" : "" );
+        out.member( "body_part", "torso" );
+        out.member( "technique", "" );
+        if( vehicle != 0 ) {
+            out.member( "vehicle", vehicle );
+        }
+    } );
+}
+
 } // namespace cdda3d

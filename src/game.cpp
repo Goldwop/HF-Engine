@@ -60,6 +60,7 @@
 #include "cata_utility.h"
 #include "cata_variant.h"
 #include "catacharset.h"
+#include "cdda3d/achievement_popup.h" // cdda3d:
 #include "cdda3d/status.h" // cdda3d:
 #include "cdda3d/threat.h" // cdda3d:
 #include "character.h"
@@ -422,13 +423,7 @@ static void achievement_attained( const achievement *a, bool achievements_enable
         }
 
         if( show_popup ) {
-            std::string message = colorize( _( "Achievement completed!" ), c_light_green );
-            message += "\n\n";
-            message += get_achievements().ui_text_for( a );
-            message += "\n";
-            message += colorize( _( "Achievement completion popups can be\nconfigured via the "
-                                    "Interface options" ), c_dark_gray );
-            popup( message );
+            cdda3d::show_achievement( *a ); // cdda3d: the client's popup does not stop the game
         }
     }
     get_event_bus().send<event_type::player_gets_achievement>( a->id, achievements_enabled );

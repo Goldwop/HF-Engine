@@ -23,6 +23,7 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_type_traits.h"
+#include "cdda3d/crash.h" // cdda3d:
 #include "cdda3d/terrain.h" // cdda3d:
 #include "character.h"
 #include "character_id.h"
@@ -1209,6 +1210,8 @@ float map::vehicle_vehicle_collision( vehicle &veh, vehicle &veh2,
     if( dmg_veh2 > 800 ) {
         veh2.skidding = true;
     }
+
+    cdda3d::report_crash( veh, veh2, get_abs( part1_pos ), dmg ); // cdda3d:
 
     // Return the impulse of the collision
     return dmg_veh1;

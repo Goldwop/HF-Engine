@@ -14,7 +14,10 @@
 #include "map.h"
 #include "map_memory.h"
 #include "mapdata.h"
+#include "vehicle.h"
+#include "vehicle_memory.h"
 #include "visibility.h"
+#include "vpart_position.h"
 
 namespace cdda3d
 {
@@ -92,8 +95,9 @@ chunk read_chunk( const map &here, const avatar &player, const visibility_layer 
                 const ter_str_id known( last_known );
                 last_is_air = known.is_valid() && known->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
             }
-            if( !last_is_air || !memory.get_dec_id().empty() ) {
-                result.set( tile, memory.get_ter_id(), memory.get_dec_id() );
+            const std::string furniture = remembered_furniture( memory.get_dec_id() );
+            if( !last_is_air || !furniture.empty() ) {
+                result.set( tile, memory.get_ter_id(), furniture );
             }
         }
     }
@@ -177,10 +181,11 @@ void memorize_ids( const map &here, const tripoint_bub_ms &p )
     }
     avatar &player = get_avatar();
     const tripoint_abs_ms pos = here.get_abs( p );
-    const furn_id furniture = here.furn( p );
     player.memorize_terrain( pos, here.ter( p ).id().str(), 0, 0 );
-    player.memorize_decoration( pos, furniture ? furniture.id().str() : std::string(), 0, 0 );
-    here.memory_cache_dec_set_dirty( p, false );
+    player.memorize_decoration( pos, decoration_at( here, p ), 0, 0 );
+    // A vehicle that moves now may stand at the next look.
+    const optional_vpart_position part = here.veh_at( p );
+    here.memory_cache_dec_set_dirty( p, part && !is_memorable( here, part->vehicle() ) );
     // The engine forgets the symbol along with changed furniture: memorize it again.
     here.memory_cache_ter_set_dirty( p, true );
 }

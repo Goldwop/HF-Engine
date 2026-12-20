@@ -63,6 +63,10 @@ std::vector<visibility_layer> read_visibility( map &here, avatar &player );
 // A tile with no floor and nothing on it. Nothing is drawn for it.
 bool is_open_air( const map &here, const tripoint_bub_ms &p );
 
+// Whether a tile is shown in detail, by the visibility cache as the last
+// read_visibility() left it.
+bool is_tile_shown( const map &here, const avatar &player, const tripoint_bub_ms &p );
+
 // Whether the player sees a creature, by the engine's own sight check, on a
 // tile that is shown in detail. A glow-only tile shows no creatures. Uses the
 // visibility cache as the last read_visibility() left it.
