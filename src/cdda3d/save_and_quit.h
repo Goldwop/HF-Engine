@@ -12,7 +12,7 @@ namespace cdda3d
 
 void request_save_and_quit();
 
-// Drops the request. Called when the engine has tried to save.
+// Drops the request. Called when the engine has tried to save, or cannot.
 void forget_save_and_quit();
 
 // True once after each request: an input wait in progress has to end so that
@@ -20,7 +20,8 @@ void forget_save_and_quit();
 bool take_save_and_quit_wakeup();
 
 // The action that brings the game closer to saving, for an input wait of this
-// category, or nullptr if nothing was requested.
+// category, or nullptr if nothing was requested. If the game is over, or a menu
+// does not close, it drops the request and tells the client.
 const std::string *save_and_quit_action( const std::string &input_category );
 
 } // namespace cdda3d

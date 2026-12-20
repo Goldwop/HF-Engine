@@ -93,6 +93,12 @@ const std::map<std::string, test_command> &test_commands()
             }
         },
         {
+            "test_kill_player", []( map &, const tripoint_bub_ms &, const JsonObject & )
+            {
+                get_avatar().set_all_parts_hp_cur( 0 );
+            }
+        },
+        {
             "test_place_player", []( map &, const tripoint_bub_ms & p, const JsonObject & )
             {
                 g->place_player( p );
