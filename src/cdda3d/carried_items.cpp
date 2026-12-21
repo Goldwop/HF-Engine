@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "body_part_set.h"
 #include "inventory_ui.h"
 #include "item.h"
 #include "item_factory.h"
@@ -223,6 +224,17 @@ void write_loaded( JsonOut &out, const item &it )
     }
 }
 
+// The body parts that worn clothing covers.
+void write_covers( JsonOut &out, const item &it )
+{
+    out.member( "covers" );
+    out.start_array();
+    for( const bodypart_str_id &part : it.get_covered_body_parts() ) {
+        out.write( part.str() );
+    }
+    out.end_array();
+}
+
 void write_item( JsonOut &out, const avatar &player, const carried &entry )
 {
     const item &it = *entry.first();
@@ -235,7 +247,11 @@ void write_item( JsonOut &out, const avatar &player, const carried &entry )
         out.member( "letter", std::string( 1, it.invlet ) );
     }
     if( entry.parent < 0 ) {
-        out.member( "held", player.is_wielding( it ) ? "wielded" : "worn" );
+        const bool is_wielded = player.is_wielding( it );
+        out.member( "held", is_wielded ? "wielded" : "worn" );
+        if( !is_wielded ) {
+            write_covers( out, it );
+        }
     }
     write_loaded( out, it );
     out.member( "actions", actions_for( player, entry.first() ) );
