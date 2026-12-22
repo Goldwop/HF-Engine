@@ -1,3 +1,4 @@
+#include "cdda3d/combat.h" // cdda3d:
 #include "npc.h"
 
 #include <algorithm>
@@ -3075,6 +3076,7 @@ void npc::die( map *here, Creature *nkiller )
     if( spawn_corpse ) {
         place_corpse( here );
     }
+    cdda3d::report_death( *this, nkiller, spawn_corpse ); // cdda3d:
 }
 
 void npc::prevent_death()

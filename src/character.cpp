@@ -1,3 +1,4 @@
+#include "cdda3d/combat.h" // cdda3d:
 #include "character.h"
 
 #include <algorithm>
@@ -10570,6 +10571,7 @@ void Character::place_corpse( map *here )
             body.put_in( cbm, pocket_type::CORPSE );
         }
     }
+    cdda3d::mark_corpse( *this, body ); // cdda3d:
 
     here->add_item_or_charges( pos_bub( *here ), body );
 }

@@ -8,6 +8,7 @@
 #include "coordinates.h"
 
 class Creature;
+class item;
 struct dealt_damage_instance;
 
 namespace cdda3d
@@ -35,6 +36,14 @@ class melee_report
 // A vehicle hit a creature that the player sees. The vehicle's id is 0 if it is not seen.
 void report_run_over( int vehicle, const std::string &target, const tripoint_abs_ms &target_place,
                       int damage );
+
+// Writes the creature's id on its corpse, so the client can tell whose it is.
+void mark_corpse( Creature &dead, item &corpse );
+// The corpse's creature id, or empty if it has none.
+std::string corpse_of( const item &corpse );
+
+// A creature the player sees has died. Call while it is still on the map.
+void report_death( Creature &dead, Creature *killer, bool left_corpse );
 
 } // namespace cdda3d
 

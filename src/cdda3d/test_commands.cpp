@@ -7,7 +7,10 @@
 
 #include "achievement.h"
 #include "avatar.h"
+#include "bodypart.h"
 #include "calendar.h"
+#include "creature.h"
+#include "creature_tracker.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -104,6 +107,16 @@ const std::map<std::string, test_command> &test_commands()
             "test_spawn_monster", []( map &, const tripoint_bub_ms & p, const JsonObject & command )
             {
                 g->place_critter_at( mtype_id( command.get_string( "monster" ) ), p );
+            }
+        },
+        {
+            "test_kill", []( map & here, const tripoint_bub_ms & p, const JsonObject & )
+            {
+                Creature *victim = get_creature_tracker().creature_at( p );
+                if( victim != nullptr && !victim->is_avatar() ) {
+                    victim->apply_damage( &get_avatar(), bodypart_id( "torso" ), 100000 );
+                    victim->check_dead_state( &here );
+                }
             }
         },
         {

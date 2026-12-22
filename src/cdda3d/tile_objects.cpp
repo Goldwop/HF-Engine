@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "combat.h"
 #include "coordinates.h"
 #include "field.h"
 #include "field_type.h"
@@ -28,6 +29,7 @@ struct tile_objects {
     std::string trap;         // empty if there is none
     std::vector<std::pair<std::string, int>> fields; // with their intensity
     std::vector<std::string> items; // in the engine's order
+    std::vector<std::string> corpses; // the creature ids of marked corpses
 
     bool empty() const {
         return vehicle_part.empty() && trap.empty() && fields.empty() && items.empty();
@@ -53,6 +55,12 @@ tile_objects objects_at( const map &here, const avatar &player, const tripoint_b
         // The engine has no const way to a tile's items.
         for( const item &thing : const_cast<map &>( here ).i_at( p ) ) {
             found.items.push_back( thing.typeId().str() );
+            if( thing.is_corpse() ) {
+                std::string of = corpse_of( thing );
+                if( !of.empty() ) {
+                    found.corpses.push_back( std::move( of ) );
+                }
+            }
         }
     }
     return found;
@@ -83,6 +91,9 @@ void write_objects_at( JsonOut &out, const tripoint_abs_ms &p, const tile_object
     }
     if( !objects.items.empty() ) {
         out.member( "items", objects.items );
+    }
+    if( !objects.corpses.empty() ) {
+        out.member( "corpses", objects.corpses );
     }
     out.end_object();
 }

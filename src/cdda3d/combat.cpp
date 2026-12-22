@@ -9,6 +9,7 @@
 #include "creature.h"
 #include "creature_ids.h"
 #include "damage.h"
+#include "item.h"
 #include "json.h"
 #include "link.h"
 #include "map.h"
@@ -91,6 +92,37 @@ void melee_report::hit( const dealt_damage_instance &dealt, const bool critical,
         out.member( "body_part", dealt.bp_hit.id().str() );
         out.member( "technique", technique );
     } );
+}
+
+constexpr const char *corpse_variable = "cdda3d_creature";
+
+void mark_corpse( Creature &dead, item &corpse )
+{
+    corpse.set_var( corpse_variable, creature_id( dead ) );
+}
+
+std::string corpse_of( const item &corpse )
+{
+    return corpse.get_var( corpse_variable, std::string() );
+}
+
+void report_death( Creature &dead, Creature *killer, const bool left_corpse )
+{
+    if( !is_creature_shown( get_map(), get_avatar(), dead ) ) {
+        return;
+    }
+    std::ostringstream text;
+    JsonOut out( text );
+    out.start_object();
+    out.member( "type", "death" );
+    out.member( "creature", creature_id( dead ) );
+    out.member( "x", dead.pos_abs().x() );
+    out.member( "y", dead.pos_abs().y() );
+    out.member( "z", dead.pos_abs().z() );
+    write_id( out, "killer", killer ? id_if_seen( *killer ) : "" );
+    out.member( "corpse", left_corpse );
+    out.end_object();
+    send_line( text.str() );
 }
 
 void report_run_over( const int vehicle, const std::string &target,

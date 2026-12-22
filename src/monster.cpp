@@ -3111,6 +3111,10 @@ void monster::die( map *here, Creature *nkiller )
         default:
             break;
     }
+    if( corpse ) {
+        cdda3d::mark_corpse( *this, *corpse ); // cdda3d:
+    }
+    cdda3d::report_death( *this, nkiller, static_cast<bool>( corpse ) ); // cdda3d:
 
     if( death_drops ) {
         // Drop items stored in optionals
