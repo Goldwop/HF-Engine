@@ -29,7 +29,8 @@ struct tile_objects {
     std::string trap;         // empty if there is none
     std::vector<std::pair<std::string, int>> fields; // with their intensity
     std::vector<std::string> items; // in the engine's order
-    std::vector<std::string> corpses; // the creature ids of marked corpses
+    // Of the bodies the player saw die: the creature's id and its item, a corpse or a machine's remains.
+    std::vector<std::pair<std::string, std::string>> corpses;
 
     bool empty() const {
         return vehicle_part.empty() && trap.empty() && fields.empty() && items.empty();
@@ -55,11 +56,9 @@ tile_objects objects_at( const map &here, const avatar &player, const tripoint_b
         // The engine has no const way to a tile's items.
         for( const item &thing : const_cast<map &>( here ).i_at( p ) ) {
             found.items.push_back( thing.typeId().str() );
-            if( thing.is_corpse() ) {
-                std::string of = corpse_of( thing );
-                if( !of.empty() ) {
-                    found.corpses.push_back( std::move( of ) );
-                }
+            std::string of = corpse_of( thing );
+            if( !of.empty() ) {
+                found.corpses.emplace_back( std::move( of ), thing.typeId().str() );
             }
         }
     }
@@ -93,7 +92,15 @@ void write_objects_at( JsonOut &out, const tripoint_abs_ms &p, const tile_object
         out.member( "items", objects.items );
     }
     if( !objects.corpses.empty() ) {
-        out.member( "corpses", objects.corpses );
+        out.member( "corpses" );
+        out.start_array();
+        for( const auto &[creature, item_id] : objects.corpses ) {
+            out.start_object();
+            out.member( "creature", creature );
+            out.member( "item", item_id );
+            out.end_object();
+        }
+        out.end_array();
     }
     out.end_object();
 }

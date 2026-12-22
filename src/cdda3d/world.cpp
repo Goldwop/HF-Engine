@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <cmath>
 #include <sstream>
 #include <vector>
 
@@ -217,6 +218,36 @@ bool is_wet( const Character &player )
     return false;
 }
 
+// The traits that change how a body is built (Art/phase1-batch/README.md, "Builds").
+const std::vector<trait_id> &build_traits()
+{
+    static const std::vector<trait_id> traits = {
+        trait_id( "FAT" ), trait_id( "BOVINE_BULK" ), trait_id( "LARGE_OK" ), trait_id( "HUGE_OK" ),
+        trait_id( "STOCKY_TROGLO" ), trait_id( "FLIMSY" ), trait_id( "FLIMSY2" ), trait_id( "FLIMSY3" )
+    };
+    return traits;
+}
+
+// What a person's body looks like: height in cm, body fat as CDDA's BMI, base strength and body traits.
+// Body fat is rounded to a tenth, so that it changes seldom: the client redraws the body when it does.
+void write_build( JsonOut &out, const Character &person )
+{
+    out.member( "build" );
+    out.start_object();
+    out.member( "height", person.height() );
+    out.member( "bmi_fat", std::round( person.get_bmi_fat() * 10.0f ) / 10.0f );
+    out.member( "strength", person.get_str_base() );
+    out.member( "traits" );
+    out.start_array();
+    for( const trait_id &trait : build_traits() ) {
+        if( person.has_trait( trait ) ) {
+            out.write( trait.str() );
+        }
+    }
+    out.end_array();
+    out.end_object();
+}
+
 void write_player( JsonOut &out, avatar &player )
 {
     out.member( "player" );
@@ -231,6 +262,7 @@ void write_player( JsonOut &out, avatar &player )
     out.member( "stamina_max", player.get_stamina_max() );
     out.member( "move_mode", player.move_mode.str() );
     out.member( "male", player.male );
+    write_build( out, player );
     out.member( "wet", is_wet( player ) );
     write_body_parts( out, player );
     write_needs( out, player );
@@ -259,6 +291,7 @@ void write_creature( JsonOut &out, const avatar &player, Creature &creature,
         write_monster_look( out, *critter->type );
     } else if( const Character *person = creature.as_character() ) {
         out.member( "male", person->male );
+        write_build( out, *person );
         write_wielded( out, *person );
         write_worn( out, *person );
     }

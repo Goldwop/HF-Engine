@@ -201,11 +201,11 @@ void mdeath::disappear( monster &z )
     }
 }
 
-void mdeath::broken( map *here, monster &z )
+item_location mdeath::broken( map *here, monster &z ) // cdda3d: returns the remains
 {
     // Bail out if flagged (simulates eyebot flying away)
     if( z.no_corpse_quiet ) {
-        return;
+        return item_location(); // cdda3d:
     }
     std::string item_id;
 
@@ -226,7 +226,7 @@ void mdeath::broken( map *here, monster &z )
     const float corpse_damage = 2.5 * overflow_damage / max_hp;
     broken_mon.set_damage( static_cast<int>( std::floor( corpse_damage * itype::damage_scale ) ) );
 
-    here->add_item_or_charges( z.pos_bub( *here ), broken_mon );
+    item_location remains = here->add_item_or_charges_ret_loc( z.pos_bub( *here ), broken_mon ); // cdda3d:
 
     if( z.type->has_flag( mon_flag_DROPS_AMMO ) ) {
         for( const std::pair<const itype_id, int> &ammo_entry : z.ammo ) {
@@ -269,6 +269,7 @@ void mdeath::broken( map *here, monster &z )
     } else {
         add_msg_if_player_sees( z.pos_bub(), m_good, _( "The %s collapses!" ), z.name() );
     }
+    return remains; // cdda3d:
 }
 
 item_location make_mon_corpse( map *here, monster &z, int damageLvl )

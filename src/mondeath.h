@@ -16,7 +16,7 @@ item_location splatter( map *here, monster &z );
 // Hallucination disappears
 void disappear( monster &z );
 // Broken robot drop
-void broken( map *here, monster &z );
+item_location broken( map *here, monster &z ); // cdda3d: returns the remains
 } //namespace mdeath
 
 item_location make_mon_corpse( map *here, monster &z, int damageLvl );

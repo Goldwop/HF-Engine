@@ -3103,7 +3103,7 @@ void monster::die( map *here, Creature *nkiller )
             corpse =  mdeath::normal( here, *this );
             break;
         case mdeath_type::BROKEN:
-            mdeath::broken( here, *this );
+            corpse = mdeath::broken( here, *this ); // cdda3d: the remains count as its body
             break;
         case mdeath_type::SPLATTER:
             corpse = mdeath::splatter( here, *this );
