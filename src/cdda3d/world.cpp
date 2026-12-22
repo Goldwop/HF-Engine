@@ -1,7 +1,11 @@
 #include "world.h"
 
 #include <cmath>
+#include <map>
+#include <set>
 #include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "avatar.h"
@@ -28,6 +32,7 @@
 #include "monster.h"
 #include "move_mode.h"
 #include "mtype.h"
+#include "mutation.h"
 #include "npc.h"
 #include "output.h"
 #include "player_activity.h"
@@ -248,6 +253,41 @@ void write_build( JsonOut &out, const Character &person )
     out.end_object();
 }
 
+// The traits that say how a person's skin, hair and eyes look, by CDDA's own ids. What they have no trait for is left out.
+void write_looks( JsonOut &out, const Character &person )
+{
+    static const std::string natural_colour( "natural_hair_color_" );
+    std::map<std::string, std::string> looks;
+    std::string natural;
+    for( const trait_and_var &trait : person.get_mutations_variants() ) {
+        const std::set<std::string> &types = trait.trait->types;
+        if( types.count( "eye_color" ) ) {
+            looks.emplace( "eyes", trait.variant );
+        } else if( types.count( "skin_tone" ) ) {
+            looks.emplace( "skin", trait.trait.str() );
+        } else if( types.count( "facial_hair" ) ) {
+            looks.emplace( "facial_hair", trait.trait.str() );
+        } else if( types.count( "hair_style" ) ) {
+            looks.emplace( "hair", trait.trait.str() );
+            if( !trait.variant.empty() ) {
+                looks.emplace( "hair_color", trait.variant );
+            }
+        } else if( trait.trait.str().compare( 0, natural_colour.size(), natural_colour ) == 0 ) {
+            natural = trait.trait.str().substr( natural_colour.size() );
+        }
+    }
+    // The style has the colour it is dyed in, and the bald have only their own, for a beard.
+    if( !natural.empty() ) {
+        looks.emplace( "hair_color", natural );
+    }
+    out.member( "looks" );
+    out.start_object();
+    for( const std::pair<const std::string, std::string> &look : looks ) {
+        out.member( look.first, look.second );
+    }
+    out.end_object();
+}
+
 void write_player( JsonOut &out, avatar &player )
 {
     out.member( "player" );
@@ -263,6 +303,7 @@ void write_player( JsonOut &out, avatar &player )
     out.member( "move_mode", player.move_mode.str() );
     out.member( "male", player.male );
     write_build( out, player );
+    write_looks( out, player );
     out.member( "wet", is_wet( player ) );
     write_body_parts( out, player );
     write_needs( out, player );
@@ -292,6 +333,7 @@ void write_creature( JsonOut &out, const avatar &player, Creature &creature,
     } else if( const Character *person = creature.as_character() ) {
         out.member( "male", person->male );
         write_build( out, *person );
+        write_looks( out, *person );
         write_wielded( out, *person );
         write_worn( out, *person );
     }
