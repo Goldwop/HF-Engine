@@ -34,6 +34,7 @@
 #include "character.h"
 #include "character_id.h"
 #include "city.h"
+#include "cdda3d/texts.h"
 #include "clzones.h"
 #include "color.h"
 #include "condition.h"
@@ -8669,6 +8670,9 @@ dynamic_line_t::dynamic_line_t( const JsonObject &jo )
     } else if( jo.has_string( "gendered_line" ) ) {
         std::string line;
         mandatory( jo, false, "gendered_line", line, text_style_check_reader() );
+        if( const cdda3d::replaced_text *const instead = cdda3d::replacement_of( line ) ) { // cdda3d
+            line = instead->text;
+        }
         if( !jo.has_array( "relevant_genders" ) ) {
             jo.throw_error(
                 R"(dynamic line with "gendered_line" must also have "relevant_genders")" );

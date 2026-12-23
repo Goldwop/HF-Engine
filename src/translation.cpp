@@ -4,6 +4,9 @@
 
 #include "cached_options.h"
 #include "cata_utility.h"
+#ifndef CATA_IN_TOOL
+#include "cdda3d/texts.h"
+#endif
 #include "debug.h"
 #include "generic_factory.h"
 #include "json.h"
@@ -121,6 +124,26 @@ static std::pair<bool, std::string> possible_plural_of( const std::string &raw )
 #endif
 }
 
+// cdda3d: some texts read differently in Hell Followed.
+static void replace_text( std::string &raw, cata::value_ptr<std::string> &raw_pl )
+{
+#ifndef CATA_IN_TOOL
+    const cdda3d::replaced_text *const instead = cdda3d::replacement_of( raw );
+    if( !instead ) {
+        return;
+    }
+    if( raw_pl ) {
+        const bool same_plural = *raw_pl == raw;
+        raw_pl = cata::make_value<std::string>( !instead->plural.empty() ? instead->plural :
+                                                same_plural ? instead->text : possible_plural_of( instead->text ).second );
+    }
+    raw = instead->text;
+#else
+    static_cast<void>( raw );
+    static_cast<void>( raw_pl );
+#endif
+}
+
 void translation::deserialize( const JsonValue &jsin )
 {
     if( jsin.test_string() ) {
@@ -161,6 +184,7 @@ void translation::deserialize( const JsonValue &jsin )
             }
 #endif
         }
+        replace_text( raw, raw_pl ); // cdda3d
         needs_translation = true;
     } else {
         deserialize( jsin.get_object() );
@@ -290,6 +314,7 @@ void translation::deserialize( const JsonObject &jsobj )
             }
         }
     }
+    replace_text( raw, raw_pl ); // cdda3d
     needs_translation = true;
 }
 

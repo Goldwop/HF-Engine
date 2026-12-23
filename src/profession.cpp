@@ -12,6 +12,7 @@
 #include "addiction.h"
 #include "avatar.h"
 #include "calendar.h"
+#include "cdda3d/texts.h"
 #include "character.h"
 #include "debug.h"
 #include "effect_on_condition.h"
@@ -249,6 +250,9 @@ void profession::load( const JsonObject &jo, std::string_view )
 
         if( use_default_description ) {
             mandatory( jo, false, "description", desc, text_style_check_reader() );
+            if( const cdda3d::replaced_text *const instead = cdda3d::replacement_of( desc ) ) { // cdda3d
+                desc = instead->text;
+            }
             desc_male = desc;
             desc_female = desc;
         }

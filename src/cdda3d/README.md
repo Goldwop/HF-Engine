@@ -22,6 +22,7 @@ each marked with a `// cdda3d:` comment:
 | `action.cpp` | `cdda3d::direction_prompt` | the client shows "Smash where?" as a menu |
 | `game_inventory.cpp` | `cdda3d::has_chosen_item()`, `chosen_item()` | an item chosen in the client needs no menu |
 | `handle_action.cpp` | `cdda3d::has_chosen_item()` | eating a chosen item does not ask about grazing |
+| `translation.cpp`, `npctalk.cpp`, `profession.cpp` | `cdda3d::replacement_of( text )` | texts of the data that name real brands read differently |
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
 | `messages.h/.cpp` | adds `Messages::recent_entries()` | the log with its kinds, times and repeats |
 | `game.cpp` | `cdda3d::show_achievement()` | the client shows the popup, and the game goes on |
@@ -62,3 +63,4 @@ the same marked way. Build with CMake and `-DCDDA3D=ON` (the default).
 | `looks_like.h` | the looks_like chain of a type |
 | `test_commands.h/.cpp` | commands for automated tests only |
 | `creature_ids.h/.cpp` | stable creature ids, saved with the game |
+| `texts.h/.cpp` | the texts of `data/cdda3d/texts.json`, which replace those that name real brands |
