@@ -25,6 +25,7 @@ each marked with a `// cdda3d:` comment:
 | `game.cpp` | `cdda3d::on_new_threat()` | the client stops passing time |
 | `messages.h/.cpp` | adds `Messages::recent_entries()` | the log with its kinds, times and repeats |
 | `game.cpp` | `cdda3d::show_achievement()` | the client shows the popup, and the game goes on |
+| `item.cpp`, `options.cpp`, `wish.cpp` | the option `SHOW_GUN_VARIANTS` is hidden and has no effect | guns only ever have their generic names |
 | `mondeath.h/.cpp`, `monster.cpp` | `mdeath::broken()` returns the remains it placed | a machine's remains are its body, marked like a corpse |
 
 The build files (`CMakeLists.txt`, `src/CMakeLists.txt`,

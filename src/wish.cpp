@@ -1090,7 +1090,7 @@ void debug_menu::wishitem( Character *you, const tripoint_bub_ms &pos )
     for( const itype *i : item_controller->all() ) {
         item option( i, calendar::turn_zero );
 
-        if( i->variant_kind == itype_variant_kind::gun || i->variant_kind == itype_variant_kind::generic ) {
+        if( i->variant_kind == itype_variant_kind::generic ) { // cdda3d: not the brand names of guns
             for( const itype_variant_data &variant : i->variants ) {
                 const std::string gun_variant_name = variant.alt_name.translated();
                 const itype_variant_data *ivd = &variant;
