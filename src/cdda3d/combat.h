@@ -21,7 +21,8 @@ namespace cdda3d
 class melee_report
 {
     public:
-        melee_report( Creature &attacker, Creature &target );
+        // Kind: "bite" or "grab", or empty for any other attack.
+        melee_report( Creature &attacker, Creature &target, const std::string &kind = std::string() );
 
         void miss() const;
         void hit( const dealt_damage_instance &dealt, bool critical = false,
@@ -31,6 +32,7 @@ class melee_report
         std::string attacker_; // ids, empty if not seen
         std::string target_;
         tripoint_abs_ms target_place_;
+        std::string kind_;
 };
 
 // A vehicle hit a creature that the player sees. The vehicle's id is 0 if it is not seen.

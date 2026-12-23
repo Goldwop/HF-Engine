@@ -735,7 +735,8 @@ bool melee_actor::call( monster &z ) const
     // Dodge check
 
     const int acc = accuracy >= 0 ? accuracy : z.type->melee_skill;
-    const cdda3d::melee_report report( z, *target ); // cdda3d:
+    const bool is_bite = dynamic_cast<const bite_actor *>( this ) != nullptr; // cdda3d:
+    const cdda3d::melee_report report( z, *target, is_bite ? "bite" : is_grab ? "grab" : "" ); // cdda3d:
     int hitspread = target->deal_melee_attack( &z, dice( acc, 10 ) );
 
     // Pick body part

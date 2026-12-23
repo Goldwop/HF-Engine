@@ -15,9 +15,11 @@
 #include "color.h"
 #include "creature.h"
 #include "creature_ids.h"
+#include "creature_tracker.h"
 #include "display.h"
 #include "effect.h"
 #include "enums.h"
+#include "flag.h"
 #include "game.h"
 #include "gun_mode.h"
 #include "interaction.h"
@@ -322,14 +324,47 @@ void write_monster_look( JsonOut &out, const mtype &type )
     out.member( "species", species_names( type ) );
 }
 
-void write_creature( JsonOut &out, const avatar &player, Creature &creature,
+// Whom a monster is after, and whom it holds by which part of the body. Only those the player sees.
+void write_intent( JsonOut &out, const map &here, const avatar &player, monster &critter )
+{
+    static const efftype_id effect_grabbing( "grabbing" );
+    static const flag_id json_flag_GRAB( "GRAB" );
+    if( Creature *target = critter.attack_target() ) {
+        if( is_creature_shown( here, player, *target ) ) {
+            out.member( "after", creature_id( *target ) );
+        }
+    }
+    if( !critter.has_effect( effect_grabbing ) ) {
+        return;
+    }
+    for( const tripoint_bub_ms &beside : here.points_in_radius( critter.pos_bub(), 1 ) ) {
+        Creature *held = get_creature_tracker().creature_at( beside );
+        if( !held || held == &critter || !is_creature_shown( here, player, *held ) ) {
+            continue;
+        }
+        for( const effect &grab : held->get_effects_with_flag( json_flag_GRAB ) ) {
+            // A monster is held as a whole; a person by a part that this one has its hands on.
+            if( held->is_monster() ? critter.attack_target() == held : critter.is_grabbing( grab.get_bp().id() ) ) {
+                out.member( "holds" );
+                out.start_object();
+                out.member( "creature", creature_id( *held ) );
+                out.member( "body_part", held->is_monster() ? "" : grab.get_bp().id().str() );
+                out.end_object();
+                return;
+            }
+        }
+    }
+}
+
+void write_creature( JsonOut &out, const map &here, const avatar &player, Creature &creature,
                      const std::string &type )
 {
     out.start_object();
     out.member( "id", creature_id( creature ) );
     out.member( "type", type );
-    if( const monster *critter = creature.as_monster() ) {
+    if( monster *critter = creature.as_monster() ) {
         write_monster_look( out, *critter->type );
+        write_intent( out, here, player, *critter );
     } else if( const Character *person = creature.as_character() ) {
         out.member( "male", person->male );
         write_build( out, *person );
@@ -353,12 +388,12 @@ void write_creatures( JsonOut &out, const map &here, const avatar &player )
     out.start_array();
     for( monster &critter : g->all_monsters() ) {
         if( is_creature_shown( here, player, critter ) ) {
-            write_creature( out, player, critter, critter.type->id.str() );
+            write_creature( out, here, player, critter, critter.type->id.str() );
         }
     }
     for( npc &person : g->all_npcs() ) {
         if( is_creature_shown( here, player, person ) ) {
-            write_creature( out, player, person, "npc" );
+            write_creature( out, here, player, person, "npc" );
         }
     }
     out.end_array();

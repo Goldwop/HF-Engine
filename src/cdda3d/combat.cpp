@@ -70,14 +70,15 @@ std::string main_damage_type( const dealt_damage_instance &dealt )
 
 } // namespace
 
-melee_report::melee_report( Creature &attacker, Creature &target ) :
+melee_report::melee_report( Creature &attacker, Creature &target, const std::string &kind ) :
     attacker_( id_if_seen( attacker ) ), target_( id_if_seen( target ) ),
-    target_place_( target.pos_abs() ) {}
+    target_place_( target.pos_abs() ), kind_( kind ) {}
 
 void melee_report::miss() const
 {
-    send_attack( attacker_, target_, target_place_, []( JsonOut & out ) {
+    send_attack( attacker_, target_, target_place_, [&]( JsonOut & out ) {
         out.member( "hit", false );
+        out.member( "kind", kind_ );
     } );
 }
 
@@ -86,6 +87,7 @@ void melee_report::hit( const dealt_damage_instance &dealt, const bool critical,
 {
     send_attack( attacker_, target_, target_place_, [&]( JsonOut & out ) {
         out.member( "hit", true );
+        out.member( "kind", kind_ );
         out.member( "critical", critical );
         out.member( "damage", dealt.total_damage() );
         out.member( "damage_type", main_damage_type( dealt ) );
